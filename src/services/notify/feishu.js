@@ -1,3 +1,4 @@
+import { categoryTokens } from '../../core/categories.js';
 import { listPaymentMethods } from '../../data/payment-methods.js';
 
 export function isFeishuWebhook(url) {
@@ -8,6 +9,17 @@ export function isFeishuWebhook(url) {
   } catch {
     return false;
   }
+}
+
+// 只标记分类中的完整标签。分类是用户的标记，与系统是否自动续期相互独立。
+export function feishuTag(tag) {
+  if (tag === '自动') return '自动🟢';
+  if (tag === '手动') return '手动🔴';
+  return tag;
+}
+
+export function feishuCategory(category) {
+  return categoryTokens(category).map(feishuTag).join(', ') || '未分类';
 }
 
 const regions = { CN: '国区', US: '美区', HK: '港区' };

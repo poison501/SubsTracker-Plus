@@ -5,7 +5,8 @@
  * 支持自定义请求方法、Header、消息模板（{{title}} / {{content}} / {{tags}} 等）。
  */
 import { ok, fail, errorMessage, fetchWithTimeout, redactSecrets } from './channel.js';
-import { isFeishuWebhook } from './feishu.js';
+import { categoryTokens } from '../../core/categories.js';
+import { feishuTag, isFeishuWebhook } from './feishu.js';
 import { formatLocalDate } from '../../core/time.js';
 
 /**
@@ -38,13 +39,19 @@ function applyTemplate(template, data) {
  *
  * @param {import('./channel.js').ChannelPayload} payload
  * @param {any} config
+ * @param {boolean} isFeishu
  */
-function buildTemplateData(payload, config) {
-  const tagsArray = Array.isArray(payload.metadata?.tags)
+function buildTemplateData(payload, config, isFeishu) {
+  let tagsArray = Array.isArray(payload.metadata?.tags)
     ? payload.metadata.tags
         .filter((t) => typeof t === 'string' && t.trim().length > 0)
         .map((t) => t.trim())
     : [];
+  // 单条测试的模板标签混合了分类和类型，定时汇总的标签则是订阅名。
+  if (isFeishu && payload.metadata?.category) {
+    const categories = new Set(categoryTokens(payload.metadata.category));
+    tagsArray = tagsArray.map(tag => categories.has(tag) ? feishuTag(tag) : tag);
+  }
   const tagsBlock = tagsArray.length ? tagsArray.map((t) => `- ${t}`).join('\n') : '';
   const tagsLine = tagsArray.length ? '标签：' + tagsArray.join('、') : '';
   const timestamp = formatLocalDate(new Date(), config?.TIMEZONE || 'UTC', 'datetime');
@@ -122,7 +129,7 @@ export const webhookChannel = {
       }
     }
 
-    const data = buildTemplateData(payload, config);
+    const data = buildTemplateData(payload, config, isFeishu);
     let requestBody;
     if (config.WEBHOOK_TEMPLATE) {
       try {

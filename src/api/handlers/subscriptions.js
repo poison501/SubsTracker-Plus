@@ -10,7 +10,7 @@ import {
   toggleSubscriptionStatus
 } from '../../data/subscriptions.js';
 import { getConfig } from '../../data/config.js';
-import { feishuPaymentLine } from '../../services/notify/feishu.js';
+import { feishuCategory, feishuPaymentLine } from '../../services/notify/feishu.js';
 import { sendNotificationToAllChannels } from '../../services/notify/index.js';
 import { formatTimeInTimezone, formatTimezoneDisplay } from '../../core/time.js';
 import { formatAmount } from '../../core/currency-format.js';
@@ -34,10 +34,8 @@ async function testSingleSubscriptionNotification(id, env) {
     const formattedAmount = formatAmount(subscription.amount, subscription.currency || 'CNY');
     const amountText = formattedAmount ? `\n金额: ${formattedAmount}/周期` : '';
 
-    const categoryText = subscription.category ? subscription.category : '未分类';
-
     const paymentLine = await feishuPaymentLine(env, config, [subscription]);
-    const commonContent = payment => `**订阅详情**
+    const commonContent = (categoryText, payment = '') => `**订阅详情**
 类型: ${subscription.customType || '其他'}${amountText}
 分类: ${categoryText}${payment}
 到期日期: ${formattedExpiryDate}
@@ -47,10 +45,10 @@ async function testSingleSubscriptionNotification(id, env) {
 当前时区: ${formatTimezoneDisplay(timezone)}`;
 
     const tags = extractTagsFromSubscriptions([subscription]);
-    const notifyResult = await sendNotificationToAllChannels(title, commonContent(''), config, '[手动测试]', {
-      webhookContent: paymentLine ? commonContent(paymentLine(subscription)) : undefined,
+    const notifyResult = await sendNotificationToAllChannels(title, commonContent(subscription.category || '未分类'), config, '[手动测试]', {
+      webhookContent: paymentLine ? commonContent(feishuCategory(subscription.category), paymentLine(subscription)) : undefined,
       env, subId: id, ruleId: 'manual-test',
-      metadata: { tags }
+      metadata: { tags, category: subscription.category }
     });
 
     const attempted = notifyResult?.attempted || 0;

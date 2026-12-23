@@ -41,7 +41,7 @@ import {
   getTimezoneMidnightTimestamp,
   addCalendarPeriodInTimezone
 } from '../core/time.js';
-import { feishuPaymentLine } from './notify/feishu.js';
+import { feishuCategory, feishuPaymentLine } from './notify/feishu.js';
 import { formatNotificationContent } from './notify/reminder.js';
 import { dispatch } from './notify/dispatch.js';
 import { shouldFire } from './notify/reminder-engine.js';
@@ -297,6 +297,9 @@ export async function checkExpiringSubscriptions(env) {
     }));
     const content = formatNotificationContent(enrichedSubs, config);
     const paymentLine = await feishuPaymentLine(env, config, enrichedSubs);
+    const webhookContent = paymentLine ? formatNotificationContent(
+      enrichedSubs.map(sub => ({ ...sub, category: feishuCategory(sub.category) })), config, paymentLine
+    ) : undefined;
     const title = '订阅到期/续费提醒';
 
     // 给 dispatch 提供主 subId+ruleId（聚合通知用第一条做归属）
@@ -306,7 +309,7 @@ export async function checkExpiringSubscriptions(env) {
       config,
       {
         env,
-        webhookContent: paymentLine ? formatNotificationContent(enrichedSubs, config, paymentLine) : undefined,
+        webhookContent,
         subId: primary.sub.id,
         ruleId: primary.rule.id,
         logPrefix: '[定时任务]',

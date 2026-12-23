@@ -5,7 +5,7 @@ import { checkExpiringSubscriptions } from '../../src/services/scheduler.js';
 import { query } from '../../src/data/notification-logs.repo.js';
 import { savePaymentMethods } from '../../src/data/payment-methods.js';
 import { getById, save } from '../../src/data/subscriptions.repo.js';
-import { feishuPaymentLine } from '../../src/services/notify/feishu.js';
+import { feishuCategory, feishuPaymentLine } from '../../src/services/notify/feishu.js';
 
 const config = {
   TIMEZONE: 'UTC', NOTIFICATION_HOURS: [], ENABLED_NOTIFIERS: ['webhook', 'ntfy'],
@@ -25,9 +25,9 @@ async function post(path, data) {
     body: JSON.stringify(data)
   }, env);
 }
-async function subscribe(name, paymentMethodId) {
+async function subscribe(name, paymentMethodId, category = '自动') {
   const res = await post('subscriptions', {
-    startDate: '2027-05-08', customType: '流媒体', category: '自动',
+    startDate: '2027-05-08', customType: '流媒体', category,
     name, paymentMethodId, amount: 10, periodValue: 1, periodUnit: 'month',
     expiryDate: '2027-06-08', reminderRules: [{ type: 'before_expiry', value: 7, unit: 'days', isEnabled: true }]
   });
@@ -52,6 +52,63 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('飞书分类标记', () => {
+  it.each([
+    ['工作, 自动', '工作, 自动🟢'],
+    ['手动，个人/自动 手动', '手动🔴, 个人, 自动🟢'],
+    ['非自动, 手动续订, 自动化', '非自动, 手动续订, 自动化'],
+    ['自动🟢, 手动🔴', '自动🟢, 手动🔴'],
+    [null, '未分类']
+  ])('按完整标签处理 %s', (value, expected) => {
+    expect(feishuCategory(value)).toBe(expected);
+  });
+
+  it('聚合推送按每条订阅各自的分类标记，订阅名、其他渠道与存储值不变', async () => {
+    const id = await subscribe('手动', card.id, '工作, 自动');
+    await subscribe('自动', store.id, '手动, 家庭');
+    await subscribe('未标记', paypal.id, '自动化, 手动续费');
+    const before = await getById(env, id);
+    expect((await checkExpiringSubscriptions(env)).sentCount).toBe(2);
+    const text = JSON.parse(sent.find(x => x.url === config.WEBHOOK_URL).body).content.text;
+    const block = name => text.split('\n\n').find(s => s.includes('**' + name + '**'));
+    expect(block('手动')).toContain('分类: 工作, 自动🟢\n');
+    expect(block('自动')).toContain('分类: 手动🔴, 家庭\n');
+    expect(block('未标记')).toContain('分类: 自动化, 手动续费\n');
+    expect(text.match(/🟢|🔴/gu)).toHaveLength(2);
+    expect(sent.find(x => x.url !== config.WEBHOOK_URL).body).not.toMatch(/🟢|🔴/u);
+    const logs = await query(env);
+    expect(logs.find(l => l.channel === 'webhook').content).toContain('手动🔴, 家庭');
+    expect(logs.find(l => l.channel === 'ntfy').content).not.toMatch(/🟢|🔴/u);
+    expect(await getById(env, id)).toEqual(before);
+  });
+
+  it('手动测试的正文和模板标签均标记，两种标签共存时各自保留', async () => {
+    const template = { msg_type: 'text', content: { text: '{{content}}\n{{tagsLine}}\n{{tags}}' } };
+    await env.SUBSCRIPTIONS_KV.put('config', JSON.stringify({ ...config, WEBHOOK_TEMPLATE: JSON.stringify(template) }));
+    const id = await subscribe('双标签', store.id, '工作, 手动, 自动');
+    expect((await post('subscriptions/' + id + '/test-notify', {})).status).toBe(200);
+    const text = JSON.parse(sent.find(x => x.url === config.WEBHOOK_URL).body).content.text;
+    expect(text).toContain('分类: 工作, 手动🔴, 自动🟢\n支付方式: Apple App Store（美区）');
+    expect(text).toContain('标签：工作、手动🔴、自动🟢、流媒体');
+    expect(text).toContain('- 手动🔴\n- 自动🟢');
+    expect(sent.find(x => x.url !== config.WEBHOOK_URL).body).not.toMatch(/🟢|🔴/u);
+  });
+
+  it('普通 Webhook 不添加圆点或飞书支付信息', async () => {
+    const url = 'https://example.org/open-apis/bot/v2/hook/mock';
+    await env.SUBSCRIPTIONS_KV.put('config', JSON.stringify({ ...config, WEBHOOK_URL: url }));
+    const id = await subscribe('测试', card.id, '工作, 自动');
+    await post('subscriptions/' + id + '/test-notify', {});
+    await checkExpiringSubscriptions(env);
+    const messages = sent.filter(x => x.url === url);
+    expect(messages).toHaveLength(2);
+    for (const { body } of messages) {
+      expect(JSON.parse(body).content).toContain('分类: 工作, 自动');
+      expect(body).not.toMatch(/🟢|🔴|支付方式/u);
+    }
+  });
 });
 
 describe('飞书订阅支付方式', () => {
