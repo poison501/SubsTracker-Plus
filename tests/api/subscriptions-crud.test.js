@@ -43,7 +43,7 @@ beforeEach(async () => {
   await seedPaymentMethod(env);
 });
 
-describe('订阅网址', () => {
+describe('订阅网址和自定义图标', () => {
   const fields = { ...requiredFields, name: 'Termius', expiryDate: '2030-01-20', autoRenew: false };
   function write(cookie, id, changes) {
     return app.request('/api/subscriptions' + (id ? '/' + id : ''), {
@@ -52,6 +52,62 @@ describe('订阅网址', () => {
       body: JSON.stringify({ ...fields, ...changes })
     }, env);
   }
+
+  const customIcon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+  it('图标随订阅保存，省略时保留，显式清空后恢复自动匹配，付款历史不变', async () => {
+    const cookie = await loginCookie();
+    const { subscription } = await (await write(cookie, '', { customIcon })).json();
+    expect(subscription.customIcon).toBe(customIcon);
+    const { id, paymentHistory } = subscription;
+    expect((await write(cookie, id, { name: '改名' })).status).toBe(200);
+    expect(await subRepo.getById(env, id)).toMatchObject({ name: '改名', customIcon, paymentHistory });
+    expect((await write(cookie, id, { customIcon: null })).status).toBe(200);
+    const cleared = await subRepo.getById(env, id);
+    expect(cleared).not.toHaveProperty('customIcon');
+    expect(cleared.paymentHistory).toEqual(paymentHistory);
+    expect((await write(cookie, id, { customIcon })).status).toBe(200);
+    expect((await subRepo.getById(env, id)).customIcon).toBe(customIcon);
+  });
+
+  it('拒绝未转换的外部链接、SVG、损坏或过大的缩略图，保留原值', async () => {
+    const cookie = await loginCookie();
+    const { subscription } = await (await write(cookie, '', { customIcon })).json();
+    const [prefix, png] = customIcon.split(',');
+    const wide = atob(png).split('');
+    wide[19] = String.fromCharCode(97);
+    for (const invalid of ['https://example.com/file', 'data:image/svg+xml,<svg/>', {}, prefix + ',AAAA',
+      customIcon.slice(0, -4), prefix + ',' + btoa(wide.join('')), customIcon + 'A'.repeat(65536)]) {
+      for (const id of ['', subscription.id]) {
+        const result = await write(cookie, id, { customIcon: invalid });
+        expect(result.status).toBe(400);
+        expect(await result.json()).toMatchObject({ field: 'customIcon' });
+      }
+    }
+    expect((await subRepo.getById(env, subscription.id)).customIcon).toBe(customIcon);
+    expect(await subRepo.listIds(env)).toEqual([subscription.id]);
+  });
+
+  it('账单页按订阅独立取图，备份恢复保留图标并拒绝无效图标', async () => {
+    const cookie = await loginCookie();
+    const headers = { Cookie: cookie, 'Content-Type': 'application/json' };
+    const get = async path => (await app.request(path, { headers }, env)).json();
+    const restore = backup => app.request('/api/restore', {
+      method:'POST', headers, body: JSON.stringify({ backup, mode:'replace' })
+    }, env);
+    const { subscription: a } = await (await write(cookie, '', { customIcon, startDate:'2020-02-01' })).json();
+    await write(cookie, '', { startDate:'2020-02-01' });
+    const page = await get('/api/bills?from=2020-02-01&to=2020-02-29&month=2020-02');
+    expect(page.icons).toEqual({ [a.id]: customIcon });
+    expect(page.rows.filter(row => row.iconId === a.id)).toHaveLength(1);
+    expect(page.rows).toHaveLength(2);
+    const backup = await get('/api/backup');
+    await subRepo.deleteById(env, a.id);
+    expect((await restore({ subscriptions: [{ ...a, customIcon: 'invalid' }] })).status).toBe(400);
+    expect(await subRepo.getById(env, a.id)).toBeNull();
+    expect((await restore(backup)).status).toBe(200);
+    expect((await subRepo.getById(env, a.id)).customIcon).toBe(customIcon);
+  });
 
   it('域名补全 HTTPS，编辑保留具体路径，旧客户端省略字段不覆盖，清空时移除', async () => {
     const cookie = await loginCookie();

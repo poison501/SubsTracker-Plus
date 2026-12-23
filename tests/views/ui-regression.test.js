@@ -162,8 +162,8 @@ describe('支付方式导航和表单', () => {
     }
     expect(adminPage).toContain('id="paymentMethodId"');
     expect(adminPage).toContain('id="paymentFilter"');
-    expect(adminPage).toContain('Platforms.logo(subscription.name)');
-    expect(dashboardPage()).toContain('Platforms.logo(s.name)');
+    expect(adminPage).toContain('Platforms.logo(subscription.name, subscription.customIcon)');
+    expect(dashboardPage()).toContain('Platforms.logo(s.name, s.customIcon)');
   });
 });
 

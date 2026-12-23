@@ -24,7 +24,7 @@ const KEY_PREFIX = 'sub:';
 
 // 旧记录和备份只读取当前订阅字段。付款快照原样保留，提醒规则单独存储。
 const SUBSCRIPTION_FIELDS = new Set([
-  'id', 'name', 'websiteUrl', 'subscriptionMode', 'customType', 'category', 'tags', 'notes',
+  'id', 'name', 'websiteUrl', 'customIcon', 'subscriptionMode', 'customType', 'category', 'tags', 'notes',
   'startDate', 'expiryDate', 'periodValue', 'periodUnit', 'endOfMonth', 'fixedDay',
   'reminderUnit', 'reminderValue', 'reminderDays', 'reminderHours',
   'amount', 'currency', 'paymentMethodId', 'lastPaymentDate', 'paymentHistory',

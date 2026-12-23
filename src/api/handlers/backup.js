@@ -11,6 +11,7 @@
  * - 订阅 + reminder_rules 一并导出，保证多规则提醒可无损迁移
  */
 import { DEFAULT_CONFIG, getConfig, setConfig } from '../../data/config.js';
+import { validSubscriptionIcon } from '../../core/subscription-icon.js';
 import { isValidTimezone } from '../../core/time.js';
 import { sanitizeNotificationHours } from '../utils.js';
 import * as subRepo from '../../data/subscriptions.repo.js';
@@ -157,6 +158,7 @@ function validateSubscriptionEntry(sub, index) {
   if (!sub.expiryDate || Number.isNaN(new Date(sub.expiryDate).getTime())) {
     return `subscriptions[${index}] 缺少有效 expiryDate`;
   }
+  if (!validSubscriptionIcon(sub.customIcon)) return 'subscriptions[' + index + '] 的图标无效';
   if (sub.fixedDay != null && (!Number.isInteger(sub.fixedDay) || sub.fixedDay < 1 || sub.fixedDay > 31 ||
       sub.periodUnit !== 'month' || sub.endOfMonth)) {
     return `subscriptions[${index}] 的每月固定日期无效`;

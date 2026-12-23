@@ -7,7 +7,8 @@ const { match, logo } = browser.Platforms;
 
 describe('本地平台图标', () => {
   it.each([
-    ['X Premium', 'x.svg'], ['X Premium+', 'x.svg'], ['Twitter Blue', 'x.svg'],
+    ['Adobe Photography plan (20GB)', 'adobe-cc.svg'], ['Adobe Creative Cloud', 'adobe-cc.svg'],
+    ['Adobe 摄影计划', 'adobe-cc.svg'], ['X Premium', 'x.svg'], ['X Premium+', 'x.svg'], ['Twitter Blue', 'x.svg'],
     ['Apple One', 'apple.svg'], ['iCloud+', 'icloud.svg'], ['Discord Nitro', 'discord.svg'],
     ['Google One', 'google-one.svg'], ['Microsoft 365', 'microsoft-365.svg'], ['GitHub Pro', 'github.svg'],
     ['ChatGPT Plus', 'openai.svg'], ['Ｃｈａｔ ＧＰＴ 会员', 'openai.svg'],
@@ -43,6 +44,12 @@ describe('本地平台图标', () => {
   ])('%s → %s', (name, file) => {
     expect(match(name)).toBe('/logos/' + file);
     expect(logo(name)).toContain('src="/logos/' + file + '"');
+  });
+
+  it('不将外部链接、原始矢量图或非图片内容拼入图标', () => {
+    for (const icon of ['https://example.com/img.png', 'data:image/svg+xml,<svg/>', 'data:image/png;base64,iVBORw0KGgo" extra="', {}]) {
+      expect(logo('Adobe', icon)).toBe(logo('Adobe'));
+    }
   });
 
   it.each(['VPS', '我的 VPS 主机', '188VIP', 'Apple Watch Ultra', 'Ultraviolet', 'Fixer Upper', 'TelloWorld',

@@ -111,14 +111,14 @@
     chart.append(tip);
   }
 
-  function row(p, currency) {
+  function row(p, currency, customIcon) {
     const item = element('div','bill');
     const meta = element('div','bill-meta');
     const date = element('time','',Number(p.date.slice(5,7)) + '月' + Number(p.date.slice(-2)) + '日');
     date.dateTime = p.date;
     meta.append(date,element('span','caption',
       ({ initial:'首次付款', auto:'自动续订', manual:'手动续订' })[p.type] || '付款'));
-    item.innerHTML = Platforms.logo(p.name);
+    item.innerHTML = Platforms.logo(p.name, customIcon);
     const name = element('strong','bill-name',p.name);
     const info = element('div','payway');
     const method = methods.get(p.method);
@@ -176,7 +176,7 @@
     }, {rootMargin:'150px'}) : null;
     if (observer) observers.add(observer);
     function append(page) {
-      rows.append(...page.rows.map(p=>row(p, data.currency)));
+      rows.append(...page.rows.map(p=>row(p, data.currency, page.icons?.[p.iconId])));
       offset = page.next;
       button.hidden = offset === null;
       if (offset !== null) observer?.observe(button);

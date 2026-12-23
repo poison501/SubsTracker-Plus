@@ -178,7 +178,7 @@
     </div>
   </div>
 
-  <script src="/js/lib/platforms.js?v=4"></script>
+  <script src="/js/lib/platforms.js?v=5"></script>
   <script>
     // 统一 API 请求封装：401 自动跳转登录页
     async function apiFetch(url, options) {
@@ -400,7 +400,7 @@
         rp.innerHTML = data.recentPayments.length === 0 ? '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-text">过去7天内没有支付记录</div></div>' :
         data.recentPayments.map(s => `
           <div class="list-item">
-            <div class="mr-3">${Platforms.logo(s.name)}</div>
+            <div class="mr-3">${Platforms.logo(s.name, s.customIcon)}</div>
             <div class="list-item-content">
               <div class="list-item-name">${escapeHtml(s.name)}</div>
               <div class="list-item-meta">
@@ -419,7 +419,7 @@
           const daysText = days <= 0 ? '今天到期' : `${days} 天后`;
           return `
           <div class="list-item">
-            <div class="mr-3">${Platforms.logo(s.name)}</div>
+            <div class="mr-3">${Platforms.logo(s.name, s.customIcon)}</div>
             <div class="list-item-content">
               <div class="list-item-name">${escapeHtml(s.name)}</div>
               <div class="list-item-meta">

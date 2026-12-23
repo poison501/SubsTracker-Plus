@@ -66,3 +66,5 @@ Apache 2.0 许可见 cards/LICENSE.txt
 VISA 和银联标识来自 Gil Barbara 的 SVG Logos，未修改
 https://github.com/gilbarbara/logos
 CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Adobe Photography / Creative Cloud 图标来自 Adobe https://mcs.odin.adobe.com/content/dam/mcs/en/icons/raw/svg/cc_appicon.svg

@@ -166,6 +166,7 @@ function getRecentPayments(subscriptions, timezone) {
       if (paymentDate >= sevenDaysAgo && paymentDate <= now) {
         recentPayments.push({
           name: sub.name,
+          customIcon: sub.customIcon,
           amount: payment.amount,
           currency: payment.currency || sub.currency || 'CNY',
           customType: sub.customType,
@@ -193,6 +194,7 @@ function getUpcomingRenewals(subscriptions, timezone) {
       const daysUntilRenewal = getDaysBetween(now, renewalDate, timezone);
       return {
         name: sub.name,
+        customIcon: sub.customIcon,
         amount: sub.amount || 0,
         currency: sub.currency || 'CNY',
         customType: sub.customType,

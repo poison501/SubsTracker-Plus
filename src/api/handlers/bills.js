@@ -93,7 +93,7 @@ export async function handleBills(url, env, config) {
       const period = daily ? date : key;
       points.set(period, (points.get(period) || 0) + money);
       group.rows.push({
-        date, id:p.id, name:sub.name, type:p.type, method:id || null, card, paymentChannel,
+        date, id:p.id, name:sub.name, ...(sub.customIcon ? { iconId:sub.id } : {}), type:p.type, method:id || null, card, paymentChannel,
         amount:Number(p.amount), currency:p.currency || sub.currency || 'CNY', local
       });
     }
@@ -103,7 +103,12 @@ export async function handleBills(url, env, config) {
   const rows = (group?.rows || []).sort((a,b) => b.date.localeCompare(a.date) ||
     String(b.id).localeCompare(String(a.id))).slice(offset, offset + pageSize);
   const next = offset + rows.length < group?.rows.length ? offset + rows.length : null;
+  // 同一订阅在一页有多笔付款时只返回一次图标。
+  const iconIds = new Set(rows.map(row => row.iconId).filter(Boolean));
   const page = { rows, next };
+  if (iconIds.size) {
+    page.icons = Object.fromEntries(subscriptions.filter(s => iconIds.has(s.id)).map(s => [s.id, s.customIcon]));
+  }
   if (month) return Response.json(page);
   return Response.json({
     today, from: all ? earliest : from, to, earliest, currency, daily, configured: !!config.FIXER_API_KEY, count, pending,

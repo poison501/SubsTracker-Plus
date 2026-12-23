@@ -278,9 +278,27 @@
     @media (min-width: 1024px) {
       .subscription-filters { grid-template-columns: 2fr 1fr 1fr 1.2fr 1.6fr; }
     }
-    #name { padding-left: 2.4rem; }
-    #nameLogo .platform-logo { border: 0; width: 1.65rem; height: 1.65rem; }
-    #nameLogo .platform-logo img { width: 1.2rem; height: 1.2rem; }
+    #iconToggle { position:relative; flex:none; border-radius:10px; }
+    #iconToggle .platform-logo { width:42px; height:42px; font-size:17px; }
+    #iconToggle .platform-logo img { width:28px; height:28px; }
+    #iconToggle > i {
+      position:absolute; bottom:-2px; right:-2px; display:grid; place-items:center;
+      border:2px solid white; width:17px; height:17px; font-size:8px; border-radius:50%; color:white; background:#4f46e5;
+    }
+    #iconToggle:is(:hover,:focus-visible,[aria-expanded=true]) { outline:2px solid #818cf8; outline-offset:1px; }
+    #iconPanel { grid-column:1/-1; }
+    #iconPanel [hidden], #iconPanel[hidden] { display:none; }
+    .icon-actions { display:flex; align-items:center; gap:12px; }
+    .icon-url { display:flex; align-items:center; min-width:0; flex:1; gap:8px; }
+    .icon-actions button { min-height:36px; white-space:nowrap; font-weight:500; }
+    .icon-actions button:disabled { opacity:.5; cursor:default; }
+    @media (max-width:767px) {
+      #iconPanel { grid-row:2; }
+    }
+    @media (max-width:600px) {
+      .icon-actions { flex-wrap:wrap; gap:8px; justify-content:space-between; }
+      .icon-url { order:3; flex-basis:100%; }
+    }
     .subscription-link { display: inline-flex; flex: none; border-radius: 9px; }
     .subscription-link:is(:hover, :focus-visible) { outline: 2px solid #818cf8; outline-offset: 2px; }
     /* 响应式优化 */
@@ -532,8 +550,11 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label for="name" class="block text-sm font-medium text-gray-700 mb-1">订阅名称 *</label>
-            <div class="relative">
-              <span id="nameLogo" class="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none"></span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="iconToggle" aria-controls="iconPanel" aria-expanded="false" title="自定义图标" aria-label="自定义图标">
+                <span id="nameLogo" class="flex"></span>
+                <i class="fas fa-pen" aria-hidden="true"></i>
+              </button>
               <input type="text" id="name" required
               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
             </div>
@@ -546,6 +567,23 @@
               placeholder="https://example.com" aria-describedby="websiteUrlError"
               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
             <div id="websiteUrlError" class="error-message text-red-500" data-for="websiteUrl" role="alert"></div>
+          </div>
+
+          <div id="iconPanel" class="rounded-lg bg-gray-50 border border-gray-200 p-3 text-sm" hidden>
+            <div class="icon-actions">
+              <input id="iconFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.ico" hidden>
+              <button type="button" id="iconUpload" title="PNG、JPG、WebP、SVG、ICO，最大 2 MB" class="px-3 rounded-md border border-gray-300 bg-white text-indigo-600">
+                <i class="fas fa-upload mr-1" aria-hidden="true"></i> 上传图片
+              </button>
+              <div class="icon-url">
+                <input id="iconUrl" type="text" autocomplete="off" inputmode="url" spellcheck="false" autocapitalize="none"
+                  placeholder="HTTPS 图片链接" aria-label="图标链接" aria-describedby="iconStatus"
+                  class="min-w-0 w-full h-9 px-3 border border-gray-300 rounded-md bg-white focus:ring-indigo-500 focus:border-indigo-500">
+                <button type="button" id="iconImport" class="px-3 bg-indigo-600 text-white rounded-md" disabled>导入</button>
+              </div>
+              <button type="button" id="iconReset" class="text-indigo-600" hidden>恢复自动匹配</button>
+            </div>
+            <div id="iconStatus" role="status" class="mt-2 text-xs text-red-500" hidden></div>
           </div>
           
           <div class="custom-dropdown-wrapper">
@@ -791,7 +829,8 @@
   </div>
 
   <!-- paymentEditor -->
-  <script src="/js/lib/platforms.js?v=4"></script>
+  <script src="/js/lib/platforms.js?v=5"></script>
+  <script src="/js/lib/icon-editor.js"></script>
   <script>
     // 统一 API 请求封装：401 自动跳转登录页
     async function apiFetch(url, options) {
@@ -811,7 +850,7 @@
     }
 
     function subscriptionLogo(subscription) {
-      const icon = Platforms.logo(subscription.name);
+      const icon = Platforms.logo(subscription.name, subscription.customIcon);
       // 导入的旧备份可能绕过表单校验，渲染时也只允许网页链接。
       if (!subscription.websiteUrl) return icon;
       try {
@@ -1443,11 +1482,6 @@
     const refreshMethod = PaymentMethods.decorate(methodSelect, paymentMethods);
     const refreshPaymentFilter = PaymentMethods.decorate(paymentFilter, paymentMethods);
     const addInline = document.getElementById('addInlineMethod');
-    const nameInput = document.getElementById('name');
-    function previewLogo() {
-      document.getElementById('nameLogo').innerHTML = Platforms.logo(nameInput.value);
-    }
-    nameInput.addEventListener('input', previewLogo);
 
     function appendMethodOptions(item) {
       const label = PaymentMethods.optionLabel(item, paymentMethods);
@@ -1469,7 +1503,6 @@
     });
 
     function selectMethod(id) {
-      previewLogo();
       methodSelect.value = id || '';
       if (id && !methodSelect.value) {
         // 页面加载中或关联项暂不可用时，禁止在编辑其他字段时无意清空原关联。
@@ -2683,6 +2716,7 @@
     });
 
     function closeSubscriptionModal() {
+      IconEditor.load();
       resetCalculationFeedback();
       startPicker?.hide();
       expiryPicker?.hide();
@@ -2697,6 +2731,7 @@
       syncBodyScrollLock();
 
       document.getElementById('subscriptionForm').reset();
+      IconEditor.load();
       selectMethod(null);
       document.getElementById('currency').value = 'CNY'; // 默认设置为CNY
       document.getElementById('subscriptionId').value = '';
@@ -2748,6 +2783,7 @@
         document.getElementById('subscriptionId').value = '';
         document.getElementById('name').value = (subscription.name || '') + ' (副本)';
         document.getElementById('websiteUrl').value = subscription.websiteUrl || '';
+        IconEditor.load(subscription.customIcon);
         selectMethod(subscription.paymentMethodId);
         document.getElementById('subscriptionMode').value = subscription.subscriptionMode || 'cycle';
         document.getElementById('customType').value = subscription.customType || '';
@@ -3488,7 +3524,7 @@
     document.getElementById('subscriptionForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       
-      if (!validateForm()) {
+      if (!IconEditor.ready() || !validateForm()) {
         return;
       }
       
@@ -3505,6 +3541,7 @@
       const subscription = {
         name: document.getElementById('name').value.trim(),
         websiteUrl: document.getElementById('websiteUrl').value.trim(),
+        customIcon: IconEditor.value,
         paymentMethodId: methodSelect.disabled ? undefined : (methodSelect.value || null),
         customType: document.getElementById('customType').value.trim(),
         category: normalizeCategoryTokens(document.getElementById('category').value).join(', '),
@@ -3594,6 +3631,7 @@
           document.getElementById('subscriptionId').value = subscription.id;
           document.getElementById('name').value = subscription.name || '';
           document.getElementById('websiteUrl').value = subscription.websiteUrl || '';
+          IconEditor.load(subscription.customIcon);
           selectMethod(subscription.paymentMethodId);
           document.getElementById('subscriptionMode').value = subscription.subscriptionMode || 'cycle';
           document.getElementById('customType').value = subscription.customType || '';

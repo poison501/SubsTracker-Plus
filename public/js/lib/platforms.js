@@ -1,6 +1,7 @@
 // 只匹配订阅名，不上传名称，也不使用名称拼接资源路径。具体产品优先于母品牌。
 (function (root) {
   const rules = [
+    ['adobe-cc', /adobe *(?:photography|creative *cloud|cc|摄影|攝影)|^adobe$|^creative *cloud/],
     ['bilibili-charge.png', /(?:bili *bili|哔哩哔哩|哔站|b *站).*充[电電]|充[电電].*(?:bili *bili|哔哩哔哩|哔站|b *站)|上海[宽寬][娱娛]/],
     ['githubcopilot', /github *copilot/],
     ['copilot', /(?:microsoft *)?copilot/],
@@ -98,8 +99,11 @@
     return rules.find(([, re]) => re.test(text))?.[0] || null;
   }
 
-  function logo(name) {
-    const src = match(name);
+  function logo(name, customIcon) {
+    // 只内嵌经过重绘的 PNG，不将网址或原始 SVG 插入页面。
+    const custom = typeof customIcon === 'string' && customIcon.length <= 65536 &&
+      /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(customIcon);
+    const src = custom ? customIcon : match(name);
     const initial = String(name || '').trim().match(/^[\p{L}\p{N}]/u)?.[0].toUpperCase() || '·';
     return '<span aria-hidden="true" class="platform-logo">' +
       (src ? '<img alt="" width="24" height="24" src="' + src + '">' : initial) + '</span>';

@@ -13,6 +13,7 @@
  * 多提醒规则（reminder_rules:{id}），届时 Service 层会同步两边。
  */
 
+import { validSubscriptionIcon } from '../core/subscription-icon.js';
 import { getPaymentSource } from './payment-methods.js';
 import { recordPayment, createLedger, paymentDay, roundMoney } from '../services/billing.js';
 import { getConfig } from './config.js';
@@ -255,6 +256,7 @@ async function createSubscription(subscription, env) {
     }
     const websiteUrl = parseWebsiteUrl(subscription.websiteUrl);
     if (websiteUrl === null) return invalidWebsite;
+    if (!validSubscriptionIcon(subscription.customIcon)) return invalidField('customIcon', '图标无效，请重新选择图片');
     const source = await getPaymentSource(env, subscription.paymentMethodId);
     if (!source) {
       return invalidField('paymentMethodId', '请重新选择有效的支付方式');
@@ -290,6 +292,7 @@ async function createSubscription(subscription, env) {
       id: crypto.randomUUID(),
       name: String(subscription.name).trim(),
       ...(websiteUrl ? { websiteUrl } : {}),
+      ...(subscription.customIcon ? { customIcon: subscription.customIcon } : {}),
       subscriptionMode: subscription.subscriptionMode || 'cycle',
       customType: subscription.customType.trim(),
       category: normalizedCategory,
@@ -353,6 +356,7 @@ async function updateSubscription(id, subscription, env) {
     }
     const websiteUrl = parseWebsiteUrl(subscription.websiteUrl);
     if (websiteUrl === null) return invalidWebsite;
+    if (!validSubscriptionIcon(subscription.customIcon)) return invalidField('customIcon', '图标无效，请重新选择图片');
     const methodId = subscription.paymentMethodId === undefined ? existing.paymentMethodId : subscription.paymentMethodId;
     const paymentCache = {};
     const source = await getPaymentSource(env, methodId, paymentCache);
@@ -508,6 +512,8 @@ async function updateSubscription(id, subscription, env) {
     };
 
     // 旧客户端未提交网址时保留原值，显式清空时移除。
+    if (subscription.customIcon === null) delete merged.customIcon;
+    else if (subscription.customIcon) merged.customIcon = subscription.customIcon;
     if (websiteUrl) merged.websiteUrl = websiteUrl;
     else if (subscription.websiteUrl !== undefined) delete merged.websiteUrl;
 
