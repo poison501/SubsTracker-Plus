@@ -1,6 +1,7 @@
 // 只匹配订阅名，不上传名称，也不使用名称拼接资源路径。具体产品优先于母品牌。
 (function (root) {
   const rules = [
+    ['bilibili-charge.png', /(?:bili *bili|哔哩哔哩|哔站|b *站).*充[电電]|充[电電].*(?:bili *bili|哔哩哔哩|哔站|b *站)|上海[宽寬][娱娛]/],
     ['githubcopilot', /github *copilot/],
     ['copilot', /(?:microsoft *)?copilot/],
     ['codex', /codex/],

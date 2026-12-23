@@ -18,7 +18,9 @@
     .ledger .control:hover { color:var(--accent); border-color:var(--accent); }
     .flexline { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
     .toolbar,.heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:20px; }
-    .tabs { display:inline-flex; background:var(--line); border-radius:10px; padding:3px; }
+    .toolbar { display:grid; grid-template-columns:minmax(0,1fr) 38px; align-items:start; gap:10px; }
+    .toolbar .privacy-toggle { width:38px; height:38px; }
+    .tabs { height:38px; display:inline-flex; background:var(--line); border-radius:10px; padding:3px; }
     .tabs button { padding:5px 15px; font-size:14px; color:var(--muted); border-radius:7px; }
     .tabs [aria-pressed=true] { color:var(--accent); font-weight:600; background:var(--paper); box-shadow:0 1px 4px #17234514; }
     #method { max-width:212px; text-overflow:ellipsis; }
@@ -31,6 +33,8 @@
     .overview { display:grid; grid-template-columns:minmax(300px, 2fr) minmax(0,3fr); gap:28px; align-items:center; padding:26px 30px; }
     .caption { color:var(--muted); font-size:13px; }
     .total { font-weight:650; font-size:clamp(30px,3.7vw,48px); letter-spacing:-.035em; line-height:1.32; display:flex; align-items:center; min-height:64px; white-space:nowrap; }
+    .ledger .masked-money { letter-spacing:.08em; font-variant-numeric:tabular-nums; }
+    .total.masked-money { padding-top:.14em; }
     .symbol { font-size:.72em; margin-right:4px; }
     .digit { position:relative; display:inline-block; overflow:hidden; height:1.3em; vertical-align:bottom; }
     .digit span { position:absolute; inset:0; }
@@ -104,7 +108,10 @@
       .period #year,.period #month,.channels select,.date-range input { width:0; flex:1; }
       .channels #method { flex:1.5; max-width:none; }
       #cardChoice { width:100%; }
-      .period-line .tabs { width:100%; }
+      .period-line { display:contents; }
+      .period-line .tabs { grid-column:1; grid-row:1; width:100%; }
+      .period-line > :not(.tabs) { grid-column:1 / -1; min-width:0; }
+      .toolbar .privacy-toggle { grid-column:2; grid-row:1; }
       .tabs button { flex:1; padding:6px 3px; }
       .date-range { gap:5px; }
       .ledger .date-range input { padding:0 5px; font-size:13px; }
@@ -153,6 +160,7 @@
           <input type="date" id="from" aria-label="开始日期"><span class="caption">至</span><input type="date" id="to" aria-label="结束日期">
         </div>
       </div>
+      <!-- privacyToggle -->
     </div>
     <section class="panel overview" aria-label="账单汇总">
       <div>
@@ -170,8 +178,8 @@
     <section id="months" aria-label="按月账单"><div class="panel state">加载中…</div></section>
   </main>
   <script src="/js/lib/api-client.js"></script>
-  <script src="/js/lib/platforms.js?v=3"></script>
-  <script src="/js/lib/payment-display.js"></script>
-  <script src="/js/bills.js?v=3"></script>
+  <script src="/js/lib/platforms.js?v=4"></script>
+  <script src="/js/lib/payment-display.js?v=2"></script>
+  <script src="/js/bills.js?v=4"></script>
 </body>
 </html>

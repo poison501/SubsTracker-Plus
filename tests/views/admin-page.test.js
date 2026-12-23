@@ -5,11 +5,25 @@ import adminPage from '../../src/views/adminPage.html';
 // 直接运行表单的日期函数，验证预览值而不依赖浏览器本地时区。
 const calendar = adminPage.slice(adminPage.indexOf('    function normalizeDateString('),
   adminPage.indexOf('    function validateForm('));
-const { nextFixedRenewal, nextPeriodicRenewal, formatDateInputInTimezone } = new Function(
-  calendar + '\nreturn { nextFixedRenewal, nextPeriodicRenewal, formatDateInputInTimezone };'
+const { nextFixedRenewal, nextPeriodicRenewal, normalizePeriod, formatDateInputInTimezone } = new Function(
+  calendar + '\nreturn { nextFixedRenewal, nextPeriodicRenewal, normalizePeriod, formatDateInputInTimezone };'
 )();
 
 describe('下一个续订日', () => {
+  it('自定义周数换算为天数，月和年维持原单位', () => {
+    expect(normalizePeriod('2', 'week')).toEqual({ periodValue: 14, periodUnit: 'day' });
+    expect(normalizePeriod('3', 'month')).toEqual({ periodValue: 3, periodUnit: 'month' });
+    expect(normalizePeriod('1', 'year')).toEqual({ periodValue: 1, periodUnit: 'year' });
+  });
+
+  it('固定天数按开始日期推算，跨二月和跨年时与固定月日区分', () => {
+    const { periodValue, periodUnit } = normalizePeriod('31', 'day');
+    const next = today => nextPeriodicRenewal(today, '2026-01-03', periodValue, periodUnit);
+    expect(next('2026-02-03')).toBe('2026-03-06');
+    expect(next('2026-12-23')).toBe('2027-01-10');
+    expect(nextPeriodicRenewal('2026-02-03', '2026-02-03', 30, 'day')).toBe('2026-03-05');
+  });
+
   it.each([
     ['2026-12-22', '2017-01-01', 30, '2026-12-30'],
     ['2026-12-22', '', 2, '2027-01-02'],

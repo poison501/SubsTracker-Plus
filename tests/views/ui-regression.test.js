@@ -158,7 +158,7 @@ describe('支付方式导航和表单', () => {
         expect(html).toContain('name="network" value="' + network + '" aria-label="');
       }
       expect(html).toContain('maxlength="4"');
-      expect(html).toContain('src="/js/lib/payment-methods.js"');
+      expect(html).toContain('src="/js/lib/payment-methods.js?v=2"');
     }
     expect(adminPage).toContain('id="paymentMethodId"');
     expect(adminPage).toContain('id="paymentFilter"');

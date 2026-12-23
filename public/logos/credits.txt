@@ -12,6 +12,7 @@ Termius 与熊猫吃短信 2 使用用户提供的原始 PNG 文件。
 88VIP 为适应小尺寸设计的黑金双行字标。
 
 网站图标及品牌资源
+哔哩哔哩充电使用哔哩哔哩的「大」字标识 https://i0.hdslb.com/bfs/vip/icon_Certification_big_member_22_3x.png
 LisaHost https://lisahost.com/favicon.ico
 DMIT https://www.dmit.io/favicon.ico
 V.PS https://v.ps/favicon.svg

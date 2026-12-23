@@ -407,9 +407,12 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="flex flex-wrap justify-between items-center gap-3 mb-5">
       <h2 class="text-2xl font-bold text-gray-800">订阅列表</h2>
-      <button id="addSubscriptionBtn" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium flex items-center flex-shrink-0">
-        <i class="fas fa-plus mr-2"></i>添加新订阅
-      </button>
+      <div class="page-actions">
+        <!-- privacyToggle -->
+        <button id="addSubscriptionBtn" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium flex items-center flex-shrink-0">
+          <i class="fas fa-plus mr-2"></i>添加新订阅
+        </button>
+      </div>
     </div>
     <div class="subscription-filters grid grid-cols-2 gap-3 mb-5">
       <div class="relative col-span-2 lg:col-span-1">
@@ -643,25 +646,32 @@
             <div class="error-message text-red-500" data-for="startDate"></div>
           </div>
           
-          <div>
-            <label for="periodValue" class="block text-sm font-medium text-gray-700 mb-1">周期数值 *</label>
-            <input type="number" id="periodValue" min="1" max="1000" value="1" required
-              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
-            <div class="error-message text-red-500" data-for="periodValue"></div>
-          </div>
-          
-          <div>
-            <label for="periodUnit" class="block text-sm font-medium text-gray-700 mb-1">周期单位 *</label>
-            <select id="periodUnit" required
-              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white">
-              <option value="day">天</option>
-              <option value="month" selected>月</option>
-              <option value="year">年</option>
+          <div class="md:col-span-2">
+            <label for="periodPreset" class="block text-sm font-medium text-gray-700 mb-1">续订周期 *</label>
+            <select id="periodPreset" class="w-full h-10 px-3 border border-gray-300 rounded-md bg-white focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="week:1">每周</option>
+              <option value="day:30">每 30 天</option>
+              <option value="day:31">每 31 天</option>
+              <option value="month:1" selected>每月</option>
+              <option value="month:3">每季度</option>
+              <option value="month:6">每半年</option>
+              <option value="year:1">每年</option>
+              <option value="custom">自定义</option>
             </select>
-            <div class="mt-1 flex flex-wrap gap-1">
-              <button type="button" class="period-preset text-xs px-2 py-0.5 border border-gray-300 rounded hover:bg-indigo-50 text-gray-600" data-value="3" data-unit="month">季度</button>
-              <button type="button" class="period-preset text-xs px-2 py-0.5 border border-gray-300 rounded hover:bg-indigo-50 text-gray-600" data-value="6" data-unit="month">半年</button>
-              <button type="button" class="period-preset text-xs px-2 py-0.5 border border-gray-300 rounded hover:bg-indigo-50 text-gray-600" data-value="1" data-unit="year">一年</button>
+            <div id="customPeriod" class="hidden mt-2">
+              <div class="flex gap-2 items-center">
+                <span class="text-sm text-gray-600">每</span>
+                <input type="number" id="periodValue" aria-label="周期数值" min="1" max="1000" value="1" required
+                  class="flex-1 w-0 h-10 px-3 border border-gray-300 rounded-md bg-white focus:ring-indigo-500 focus:border-indigo-500">
+                <select id="periodUnit" aria-label="周期单位" required
+                  class="flex-1 w-0 h-10 px-3 border border-gray-300 rounded-md bg-white focus:ring-indigo-500 focus:border-indigo-500">
+                  <option value="day">天</option>
+                  <option value="week">周</option>
+                  <option value="month" selected>月</option>
+                  <option value="year">年</option>
+                </select>
+              </div>
+              <div class="error-message text-red-500" data-for="periodValue"></div>
             </div>
           </div>
         </div>
@@ -781,7 +791,7 @@
   </div>
 
   <!-- paymentEditor -->
-  <script src="/js/lib/platforms.js?v=3"></script>
+  <script src="/js/lib/platforms.js?v=4"></script>
   <script>
     // 统一 API 请求封装：401 自动跳转登录页
     async function apiFetch(url, options) {
@@ -1046,6 +1056,13 @@
       return candidate > after ? candidate : addCalendarPeriodToDateString(anchor, months + interval, 'month', options);
     }
 
+    // 周只用于录入，保存、预览和续订都按相同的天数计算。
+    function normalizePeriod(value, unit) {
+      return unit === 'week'
+        ? { periodValue: value * 7, periodUnit: 'day' }
+        : { periodValue: Number(value), periodUnit: unit };
+    }
+
     function nextPeriodicRenewal(today, start, interval, unit, endOfMonth) {
       if (unit === 'day') {
         const elapsedDays = (createUtcCalendarDate(today) - createUtcCalendarDate(start)) / 86400000;
@@ -1089,9 +1106,8 @@
         }
       }
 
-      const periodValue = document.getElementById('periodValue').value;
-      if (!periodValue || periodValue < 1) {
-        showFieldError('periodValue', '周期数值必须大于0');
+      if (!periodNumber.checkValidity()) {
+        showFieldError('periodValue', periodError());
         isValid = false;
       }
 
@@ -1414,7 +1430,7 @@
       }
       const totals = PaymentMethods.cardTotals(subscriptionsCache, paymentMethods, cardId,
         cardStart.value, cardEnd.value, formatDateInputInTimezone);
-      cardTotal.textContent = totals.join(' · ') || '0.00';
+      cardTotal.textContent = Privacy.text(totals.join(' · ') || '0.00');
     }
 
     includeFundingCard.addEventListener('change', renderSubscriptionTable);
@@ -1438,6 +1454,19 @@
       methodSelect.add(new Option(label, item.id));
       paymentFilter.add(new Option(label, item.id));
     }
+
+    window.addEventListener('privacychange', () => {
+      for (const select of [methodSelect, paymentFilter]) {
+        for (const option of select.options) {
+          const item = paymentMethods.get(option.value);
+          if (item) option.textContent = PaymentMethods.optionLabel(item, paymentMethods);
+        }
+      }
+      refreshMethod();
+      refreshPaymentFilter();
+      updateCardTotal();
+      if (subscriptionsLoaded) renderSubscriptionTable();
+    });
 
     function selectMethod(id) {
       previewLogo();
@@ -1627,9 +1656,13 @@
         if (subscription.periodValue && subscription.periodUnit) {
           const unitMap = { day: '天', month: '月', year: '年' };
           let periodLabel = subscription.periodValue + ' ' + (unitMap[subscription.periodUnit] || subscription.periodUnit);
+          if (subscription.periodUnit === 'day') {
+            const days = Number(subscription.periodValue);
+            periodLabel = days % 7 ? '每 ' + days + ' 天' : days === 7 ? '每周' : '每 ' + days / 7 + ' 周';
+          }
           if (subscription.periodUnit === 'month' && Number(subscription.periodValue) === 3) periodLabel = '季度';
           if (subscription.periodUnit === 'month' && Number(subscription.periodValue) === 6) periodLabel = '半年';
-          if (subscription.endOfMonth) periodLabel += ' · 月末';
+          if (subscription.endOfMonth && subscription.periodUnit !== 'day') periodLabel += ' · 月末';
           if (subscription.fixedDay && subscription.periodUnit === 'month') {
             periodLabel = (Number(subscription.periodValue) === 1 ? '每月 ' : periodLabel + ' · ') + subscription.fixedDay + ' 日';
           }
@@ -1699,7 +1732,7 @@
         const amountHtml = hasAmount
           ? '<div class="flex items-center gap-1">' +
               '<span class="text-xs text-gray-500 font-bold">' + escapeHtml(currencySymbol) + '</span>' +
-              '<span class="text-sm font-medium text-gray-900">' + Number(subscription.amount).toFixed(2) + '</span>' +
+              '<span class="text-sm font-medium text-gray-900">' + Privacy.text(Number(subscription.amount).toFixed(2)) + '</span>' +
             '</div>'
           : '<span class="text-xs text-gray-400">未设置</span>';
 
@@ -2011,6 +2044,7 @@
             '</div>';
 
         document.body.insertAdjacentHTML('beforeend', modalHtml);
+        Privacy.shield(document.getElementById('renewAmount'));
         syncBodyScrollLock();
         document.getElementById('renewForm').dataset.subscriptionId = subscription.id;
         document.getElementById('renewForm').dataset.subscriptionData = JSON.stringify(subscription);
@@ -2205,10 +2239,10 @@
                             </div>
                             <div class="flex items-center gap-3">
                                 <div class="text-right">
-                                    <div class="text-lg font-bold text-gray-900">${escapeHtml(getCurrencySymbol(payment.currency || subscription.currency))}${Number(payment.amount || 0).toFixed(2)}</div>
+                                    <div class="text-lg font-bold text-gray-900">${escapeHtml(getCurrencySymbol(payment.currency || subscription.currency))}${Privacy.text(Number(payment.amount || 0).toFixed(2))}</div>
                                     ${(payment.currency || subscription.currency) !== localCurrency && payment.amount > 0
                                       ? '<div class="text-xs text-gray-500">' + (Number.isFinite(localAmount(payment))
-                                        ? localSymbol + localAmount(payment).toFixed(2) : '待折算') + '</div>' : ''}
+                                        ? localSymbol + Privacy.text(localAmount(payment).toFixed(2)) : '待折算') + '</div>' : ''}
                                 </div>
                                 <div class="flex gap-1">
                                     <button type="button" data-action="edit-payment" data-sub-id="${safeSubId}" data-payment-id="${safePayId}"
@@ -2245,7 +2279,7 @@
                         <div class="grid grid-cols-2 gap-4">
                             <div class="text-center">
                                 <div class="text-sm text-gray-600">累计支出</div>
-                                <div class="text-2xl font-bold text-purple-600">${localSymbol}${(cents / 100).toFixed(2)}</div>
+                                <div class="text-2xl font-bold text-purple-600">${localSymbol}${Privacy.text((cents / 100).toFixed(2))}</div>
                                 ${pending ? '<div class="text-xs text-gray-500">' + pending + ' 笔待折算</div>' : ''}
                             </div>
                             <div class="text-center">
@@ -2413,6 +2447,7 @@
         `;
 
         document.body.insertAdjacentHTML('beforeend', modalHtml);
+        Privacy.shield(document.getElementById('editPaymentAmount'));
         syncBodyScrollLock();
 
         // 保存信息到表单（保留该条支付记录原始币种）
@@ -2533,6 +2568,46 @@
 
     // 不使用 window 上的同名属性，避免把日期选择器的 div 当成实例。
     let startPicker, expiryPicker;
+    const periodPreset = document.getElementById('periodPreset');
+    const periodNumber = document.getElementById('periodValue');
+    const periodUnits = document.getElementById('periodUnit');
+    const customPeriod = document.getElementById('customPeriod');
+
+    function readPeriod() {
+      return normalizePeriod(periodNumber.value, periodUnits.value);
+    }
+
+    function periodError() {
+      return '请输入 1 到 ' + periodNumber.max + ' 之间的整数';
+    }
+
+    function loadPeriod(value, unit) {
+      // 旧数据中 7 的整倍数天可以按周原样往返。
+      if (unit === 'day' && value % 7 === 0) {
+        value /= 7;
+        unit = 'week';
+      }
+      periodNumber.value = value;
+      periodUnits.value = unit;
+      periodPreset.value = unit + ':' + value;
+      if (!periodPreset.value) periodPreset.value = 'custom';
+      customPeriod.classList.toggle('hidden', periodPreset.value !== 'custom');
+    }
+
+    periodPreset.addEventListener('change', () => {
+      const custom = periodPreset.value === 'custom';
+      customPeriod.classList.toggle('hidden', !custom);
+      if (custom) {
+        periodNumber.focus();
+        periodNumber.select();
+        return;
+      }
+      const [unit, value] = periodPreset.value.split(':');
+      periodNumber.value = value;
+      periodUnits.value = unit;
+      calculateExpiryDate();
+    });
+
     const fixedDaySelect = document.getElementById('fixedDay');
     const renewalInput = document.getElementById('expiryDate');
     const recalculateButton = document.getElementById('calculateExpiryBtn');
@@ -2550,7 +2625,11 @@
     function syncEndOfMonthState() {
       const endOfMonthEl = document.getElementById('endOfMonth');
       if (!endOfMonthEl) return;
-      const monthly = document.getElementById('periodUnit').value === 'month';
+      const { periodUnit } = readPeriod();
+      periodNumber.max = periodUnits.value === 'week' ? '142' : '1000';
+      const monthly = periodUnit === 'month';
+      endOfMonthEl.parentElement.classList.toggle('hidden', periodUnit === 'day');
+      if (periodUnit === 'day') endOfMonthEl.checked = false;
       document.getElementById('fixedDayField').classList.toggle('hidden', !monthly);
       fixedDaySelect.disabled = !monthly;
       if (!monthly || endOfMonthEl.checked) fixedDaySelect.value = '';
@@ -2558,6 +2637,7 @@
 
     function loadCalendarRule(subscription = {}) {
       resetCalculationFeedback();
+      loadPeriod(subscription.periodValue || 1, subscription.periodUnit || 'month');
       document.getElementById('endOfMonth').checked = !!subscription.endOfMonth;
       fixedDaySelect.value = subscription.fixedDay || '';
       syncEndOfMonthState();
@@ -2684,8 +2764,6 @@
         document.getElementById('expiryDate').value = subscription.expiryDate
           ? formatDateInputInTimezone(subscription.expiryDate, globalTimezone)
           : '';
-        document.getElementById('periodValue').value = subscription.periodValue || 1;
-        document.getElementById('periodUnit').value = subscription.periodUnit || 'month';
         loadCalendarRule(subscription);
 
         let rules = Array.isArray(subscription.reminderRules) ? subscription.reminderRules : null;
@@ -3276,6 +3354,7 @@
     });
 
     function setupModalEventListeners() {
+      Privacy.shield(document.getElementById('amount'));
       const creating = !document.getElementById('subscriptionId').value;
       for (const field of document.querySelectorAll('#subscriptionForm [data-create-required]')) {
         field.required = creating;
@@ -3302,17 +3381,6 @@
         endOfMonth.dataset.bound = 'true';
         endOfMonth.addEventListener('change', () => calculateExpiryDate());
       }
-      document.querySelectorAll('.period-preset').forEach(function (btn) {
-        if (btn.dataset.bound) return;
-        btn.dataset.bound = 'true';
-        btn.addEventListener('click', function () {
-          const v = Number(btn.dataset.value) || 1;
-          const u = btn.dataset.unit || 'month';
-          document.getElementById('periodValue').value = String(v);
-          document.getElementById('periodUnit').value = u;
-          calculateExpiryDate();
-        });
-      });
       if (cancelBtn && !cancelBtn.dataset.bound) {
         cancelBtn.dataset.bound = 'true';
         cancelBtn.addEventListener('click', closeSubscriptionModal);
@@ -3363,14 +3431,13 @@
 
       const startValue = document.getElementById('startDate').value.trim();
       const startDateStr = normalizeDateString(startValue);
-      const periodValue = Number(document.getElementById('periodValue').value);
-      const periodUnit = document.getElementById('periodUnit').value;
+      const { periodValue, periodUnit } = readPeriod();
       const endOfMonth = document.getElementById('endOfMonth').checked;
       const fixedDay = selectedMonthlyDay();
       const today = getTodayDateStringInTimezone();
 
-      if (!Number.isInteger(periodValue) || periodValue < 1 || periodValue > 1000 || !periodUnit) {
-        if (manual) showFieldError('periodValue', '请输入 1 到 1000 之间的整数');
+      if (!periodNumber.validity.valid || !periodUnit) {
+        if (manual) showFieldError('periodValue', periodError());
         return false;
       }
       if (!startDateStr && (startValue || !fixedDay)) {
@@ -3449,8 +3516,7 @@
         autoRenew: document.getElementById('autoRenew').checked,
         startDate: document.getElementById('startDate').value,
         expiryDate: document.getElementById('expiryDate').value,
-        periodValue: Number(document.getElementById('periodValue').value),
-        periodUnit: document.getElementById('periodUnit').value,
+        ...readPeriod(),
         fixedDay: Number(fixedDaySelect.value) || null,
         reminderUnit: reminderUnit,
         reminderValue: reminderValue,
@@ -3539,8 +3605,6 @@
           document.getElementById('autoRenew').checked = subscription.autoRenew !== false;
           document.getElementById('startDate').value = subscription.startDate ? formatDateInputInTimezone(subscription.startDate, globalTimezone) : '';
           document.getElementById('expiryDate').value = subscription.expiryDate ? formatDateInputInTimezone(subscription.expiryDate, globalTimezone) : '';
-          document.getElementById('periodValue').value = subscription.periodValue || 1;
-          document.getElementById('periodUnit').value = subscription.periodUnit || 'month';
           loadCalendarRule(subscription);
 
           const reminderUnit = subscription.reminderUnit || (subscription.reminderHours !== undefined ? 'hour' : 'day');

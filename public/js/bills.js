@@ -86,7 +86,7 @@
     dates.forEach((date, index) => {
       const amount = values.get(date) || 0;
       const bar = element('div','bar');
-      const label = date + ' · ' + money(amount, data.currency);
+      const label = date + ' · ' + Privacy.text(money(amount, data.currency));
       bar.setAttribute('aria-label', label);
       bar.setAttribute('role','img');
       bar.tabIndex = amount ? 0 : -1;
@@ -125,21 +125,31 @@
     const channelName = Object.hasOwn(PaymentDisplay.names,p.paymentChannel) ? PaymentDisplay.names[p.paymentChannel] : '';
     const channel = element('span','bill-channel');
     channel.innerHTML = PaymentDisplay.typeIcon(p.paymentChannel);
-    channel.append(element('span','',method?.type === p.paymentChannel ? PaymentDisplay.label(method,true) :
-      channelName || (p.method ? '已删除的支付方式' : '未设置')));
     info.append(channel);
     const card = methods.get(p.card);
-    if (p.card && p.card !== p.method) {
-      info.append(element('span','bill-card','→ ' + (card ? card.bank + ' ••\u00a0' + card.last4 : '已删除的银行卡')));
-    }
+    const funding = element('span','bill-card');
+    if (p.card && p.card !== p.method) info.append(funding);
     const sum = element('div','money');
-    sum.append(element('strong','',p.local ? money(p.local.amount,currency) : '待折算'));
-    if (!p.local || p.currency !== currency) {
-      const rate = p.local ? ' × ' + Number(p.local.rate.toPrecision(7)) : '';
-      const original = element('div','caption',p.currency + ' ' + format(p.amount) + rate);
-      if (p.local) original.title = '1 ' + p.currency + ' = ' + p.local.rate + ' ' + currency;
-      sum.append(original);
-    }
+    const methodName = element('span');
+    channel.append(methodName);
+    Privacy.bind(item, () => {
+      methodName.textContent = method?.type === p.paymentChannel ? PaymentDisplay.label(method,true) :
+        channelName || (p.method ? '已删除的支付方式' : '未设置');
+      if (funding.parentNode) {
+        funding.textContent = '→ ' + (card ? card.bank + ' ' + PaymentDisplay.cardSuffix(card) : '已删除的银行卡');
+      }
+      if (Privacy.hidden) {
+        sum.replaceChildren(element('strong','masked-money',Privacy.mask));
+        return;
+      }
+      sum.replaceChildren(element('strong','',p.local ? money(p.local.amount,currency) : '待折算'));
+      if (!p.local || p.currency !== currency) {
+        const rate = p.local ? ' × ' + Number(p.local.rate.toPrecision(7)) : '';
+        const original = element('div','caption',p.currency + ' ' + format(p.amount) + rate);
+        if (p.local) original.title = '1 ' + p.currency + ' = ' + p.local.rate + ' ' + currency;
+        sum.append(original);
+      }
+    });
     item.append(meta,name,info,sum);
     return item;
   }
@@ -147,7 +157,13 @@
   function monthList(m, firstPage, data, token) {
     const block = element('details','panel');
     const title = element('summary');
-    const subtotal = element('b','subtotal',m.pending === m.count ? '—' : money(m.total,data.currency));
+    const subtotal = element('b','subtotal');
+    const amount = element('span');
+    subtotal.append(amount);
+    Privacy.bind(amount, () => {
+      amount.classList.toggle('masked-money', Privacy.hidden);
+      amount.textContent = Privacy.text(m.pending === m.count ? '—' : money(m.total,data.currency));
+    });
     title.append(element('i','fas fa-chevron-right'),element('b','',m.month.slice(0,4) + ' 年 ' + Number(m.month.slice(5)) + ' 月'),
       element('span','caption',m.count + ' 笔'),subtotal);
     if (m.pending) subtotal.append(element('div','caption',m.pending + ' 笔待折算'));
@@ -224,17 +240,22 @@
     }
     if (mode === 'all') $('allDates').textContent = data.from + ' 至 ' + data.to;
     $('totalLabel').textContent = '订阅总金额 · ' + data.currency;
-    if (data.pending && data.pending === data.count) {
-      $('total').textContent = '—';
-      $('total').setAttribute('aria-label','全部待折算');
-      lastTotal = 0;
-    } else animateTotal(data.total,data.currency);
+    const total = $('total');
+    Privacy.bind(total, () => {
+      total.classList.toggle('masked-money', Privacy.hidden);
+      if (Privacy.hidden || (data.pending && data.pending === data.count)) {
+        total.style.fontSize = '';
+        total.textContent = Privacy.hidden ? Privacy.mask : '—';
+        total.setAttribute('aria-label', Privacy.hidden ? '金额已隐藏' : '全部待折算');
+        lastTotal = 0;
+      } else animateTotal(data.total,data.currency);
+    });
     $('subs').textContent = data.subscriptions;
     $('count').textContent = data.count;
     $('notice').hidden = !data.pending;
     $('pending').textContent = data.pending + ' 笔待折算，暂未计入总金额';
     $('sync').hidden = !data.configured;
-    drawChart(data);
+    Privacy.bind($('chart'), () => drawChart(data));
     $('months').replaceChildren(...data.months.map((m,i)=>monthList(m, i===0 ? data.page : null,data,token)));
     if (!data.count) $('months').append(element('div','panel state','所选范围内暂无付款记录'));
   }
@@ -284,6 +305,12 @@
     $('cardChoice').hidden = methods.get($('method').value)?.type !== 'card';
     $('includeCard').checked = !$('cardChoice').hidden;
   }
+  window.addEventListener('privacychange', () => {
+    for (const option of $('method').options) {
+      const method = methods.get(option.value);
+      if (method) option.textContent = PaymentDisplay.label(method);
+    }
+  });
   $('channel').onchange = () => { paymentOptions(); refresh(); };
   $('method').onchange = () => { cardOption(); refresh(); };
   for (const id of ['includeCard','from','to']) $(id).onchange = refresh;

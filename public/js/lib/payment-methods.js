@@ -97,6 +97,7 @@
     byId('methodRegion').value = item?.type === 'appstore' ? item.region : 'CN';
     byId('walletRegion').value = item?.type === 'appstore' ? '' : item?.region || '';
     showFields();
+    for (const id of ['methodLast4', 'methodAccount', 'methodExpiry']) root.Privacy.shield(byId(id));
     dialog.showModal();
     dialog.scrollTop = 0;
   }
@@ -111,6 +112,7 @@
     byId('methodAccount').value = original?.account || '';
     byId('walletRegion').value = original?.type === 'appstore' ? '' : original?.region || '';
     showFields();
+    root.Privacy.shield(byId('methodAccount'));
   });
   byId('cancelMethod').onclick = byId('closeMethod').onclick = () => {
     if (!save.disabled) dialog.close();

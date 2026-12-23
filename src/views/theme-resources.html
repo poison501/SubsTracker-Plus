@@ -1,5 +1,27 @@
 
 <style>
+  .page-actions { display:flex; align-items:center; gap:10px; white-space:nowrap; flex:none; }
+  .privacy-toggle {
+    display:inline-grid; place-items:center; height:36px; width:36px; flex:none;
+    background:white; border:1px solid #d7dce6; color:#58647a; font-size:17px;
+    border-radius:8px; line-height:1; transition:background .15s, color .15s, border-color .15s;
+  }
+  .privacy-toggle:hover, .privacy-toggle[aria-pressed=true] {
+    color:#4f46e5; background:#eef2ff; border-color:#c7d2fe;
+  }
+  .privacy-toggle:focus-visible { outline:2px solid #6366f1; outline-offset:3px; }
+  .dark .privacy-toggle { background:#1f2937; color:#cbd5e1; border-color:#475569; }
+  .dark .privacy-toggle:is(:hover,[aria-pressed=true]) { background:#312e81; color:#e0e7ff; border-color:#6366f1; }
+  .private-field { display:block; position:relative; }
+  .private-field.masked:not(:focus-within) input { color:transparent!important; -webkit-text-fill-color:transparent; }
+  .private-field.masked:not(:focus-within)::after {
+    content:"****"; position:absolute; left:13px; top:50%; transform:translateY(-42%);
+    pointer-events:none; font-weight:600; letter-spacing:.08em;
+  }
+  @media(max-width:360px) {
+    .page-actions { gap:6px; }
+    .page-actions .btn-primary { padding-inline:7px; }
+  }
   .payment-type-icon {
     display: inline-flex; justify-content: center; align-items: center; flex: none;
     width: 2.5rem; height: 2.5rem; border-radius: .5rem; font-size: 1.25rem;

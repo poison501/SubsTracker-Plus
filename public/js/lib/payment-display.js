@@ -55,19 +55,24 @@
     return [...new Set(values)].filter(key => typeof key === 'string' && Object.hasOwn(networks, key));
   }
 
+  const privateText = value => root.Privacy?.hidden ? root.Privacy.mask : value;
+  function cardSuffix(item) {
+    return root.Privacy?.hidden ? root.Privacy.mask : '•• ' + item.last4;
+  }
+
   function label(item, compact = false) {
     if (item.type === 'card') {
-      return [item.bank, item.cardName].filter(Boolean).join(' · ') + ' •• ' + item.last4;
+      return [item.bank, item.cardName].filter(Boolean).join(' · ') + ' ' + cardSuffix(item);
     }
     const store = item.type === 'appstore';
     const name = store && compact ? 'App Store' : names[item.type];
-    return [name, store ? regions[item.region] : item.region, !compact && item.account].filter(Boolean).join(' · ');
+    return [name, store ? regions[item.region] : item.region, !compact && item.account && privateText(item.account)].filter(Boolean).join(' · ');
   }
 
   function shortLabel(item) {
-    if (item.type === 'card') return '•• ' + item.last4;
+    if (item.type === 'card') return cardSuffix(item);
     if (item.type === 'appstore') return regions[item.region];
-    return item.region || item.account || names[item.type];
+    return item.region || (item.account && privateText(item.account)) || names[item.type];
   }
 
   function optionLabel(item, methods) {
@@ -96,6 +101,6 @@
     return keys.length ? '<span class="payment-networks">' + keys.map(badge).join('') + '</span>' : '';
   }
 
-  root.PaymentDisplay = { names, isWallet, cardNetworks, label, shortLabel, optionLabel, typeIcon, badge, badges,
+  root.PaymentDisplay = { names, isWallet, cardNetworks, cardSuffix, label, shortLabel, optionLabel, typeIcon, badge, badges,
     matchesPayment, cardTotals };
 })(window);

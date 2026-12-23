@@ -11,11 +11,14 @@
 <body class="bg-gray-100 min-h-screen">
   <!-- adminNav -->
   <main class="max-w-4xl mx-auto px-4 sm:px-6 py-8">
-    <div class="flex items-center justify-between gap-3 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
       <h2 class="text-2xl font-bold text-gray-800">支付方式</h2>
-      <button id="addMethod" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium" disabled>
-        <i class="fas fa-plus mr-2"></i>添加支付方式
-      </button>
+      <div class="page-actions">
+        <!-- privacyToggle -->
+        <button id="addMethod" class="flex items-center btn-primary text-white px-4 py-2 rounded-md text-sm font-medium" disabled>
+          <i class="fas fa-plus mr-2"></i>添加支付方式
+        </button>
+      </div>
     </div>
     <p id="pageError" role="alert" class="text-red-500 mb-4" hidden></p>
     <ul id="methodList" class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
@@ -100,7 +103,7 @@
         if (item.account) {
           const account = row.querySelector('[data-account]');
           account.hidden = false;
-          account.textContent = item.account;
+          account.textContent = Privacy.text(item.account);
         }
         const source = methods.get(item.fundingMethodId);
         if (source) {
@@ -111,8 +114,8 @@
         const time = row.querySelector('time');
         if (item.expiry) {
           const expired = item.expiry < month;
-          time.dateTime = item.expiry;
-          time.textContent = item.expiry.replace('-', '/') + (expired ? ' 已过期' : ' 到期');
+          if (!Privacy.hidden) time.dateTime = item.expiry;
+          time.textContent = Privacy.text(item.expiry.replace('-', '/')) + (expired ? ' 已过期' : ' 到期');
           if (expired) time.className = 'text-red-500';
         } else time.remove();
         const link = row.querySelector('a');
@@ -126,6 +129,7 @@
       }
     }
 
+    window.addEventListener('privacychange', render);
     add.onclick = () => edit(null);
     Promise.all([PaymentMethods.list(), ApiClient.get('/api/subscriptions')]).then(([items, subs]) => {
       for (const item of items) methods.set(item.id, item);

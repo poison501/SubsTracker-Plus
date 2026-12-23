@@ -26,6 +26,21 @@ beforeEach(async () => {
 
 afterEach(() => vi.useRealTimers());
 
+it('每 31 天续费，手动与自动续订都不受二月天数影响', async () => {
+  const { subscription } = await createSubscription({
+    ...fields, periodUnit: 'day', periodValue: 31, fixedDay: null, subscriptionMode: 'cycle',
+    startDate: '2026-12-10', expiryDate: '2027-01-10'
+  }, env);
+  at('2027-01-10');
+  const renewed = await manualRenewSubscription(subscription.id, env, { paymentDate: '2027-01-10' });
+  expect(date(renewed.subscription.expiryDate)).toBe('2027-02-10');
+  at('2027-02-11');
+  expect((await checkExpiringSubscriptions(env)).autoRenewedCount).toBe(1);
+  const saved = await getById(env, subscription.id);
+  expect(date(saved.expiryDate)).toBe('2027-03-13');
+  expect(saved.paymentHistory).toHaveLength(3);
+});
+
 describe('每月固定日', () => {
   it('1–31 日在平年、闰年和跨年时始终取指定日或当月最后一天', () => {
     for (const tz of [timezone, 'America/Los_Angeles']) {

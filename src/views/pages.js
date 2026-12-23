@@ -35,6 +35,10 @@ function renderLinks(path, mobile) {
 
 function renderPage(html, path) {
   return html.replace(/\$\{themeResources\}/g, () => themeResourcesHtml)
+    .replace('<!-- privacyToggle -->', () => `<button type="button" id="privacyToggle" class="privacy-toggle"
+      aria-label="隐藏敏感信息" aria-pressed="false" title="隐藏敏感信息">
+      <i class="far fa-eye" aria-hidden="true"></i>
+    </button><script src="/js/lib/privacy.js"></script>`)
     .replace('<!-- paymentEditor -->', () => paymentEditor)
     .replace('<!-- adminNav -->', () => adminNav
       .replace('<!-- desktopLinks -->', () => renderLinks(path, false))

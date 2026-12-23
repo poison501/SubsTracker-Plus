@@ -82,7 +82,7 @@ describe('支付类型图标和卡组织尾标', () => {
     for (const html of [adminPage, paymentMethodsPage]) {
       expect(html.match(/type="checkbox" name="network"/g)).toHaveLength(4);
       expect(html).not.toContain('type="radio" name="network"');
-      expect(html).toContain('src="/js/lib/payment-display.js"');
+      expect(html).toContain('src="/js/lib/payment-display.js?v=2"');
       expect(html).toContain('PaymentMethods.badges(');
       expect(html).toContain('PaymentMethods.typeIcon(');
     }
