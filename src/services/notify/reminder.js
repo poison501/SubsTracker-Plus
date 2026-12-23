@@ -1,19 +1,5 @@
-import { formatTimeInTimezone, formatTimezoneDisplay, getTimezoneDateParts } from '../../core/time.js';
-import { lunarCalendar } from '../../core/lunar.js';
+import { formatTimeInTimezone, formatTimezoneDisplay } from '../../core/time.js';
 import { formatAmount } from '../../core/currency-format.js';
-
-/**
- * 按用户时区把到期日转成农历展示文案，避免用 Date 本地分量导致差一天。
- *
- * @param {Date | string | number} expiry
- * @param {string} timezone
- * @returns {string} 空串表示无法转换或不展示
- */
-function formatLunarExpiryText(expiry, timezone) {
-  const parts = getTimezoneDateParts(expiry, timezone || 'UTC');
-  const lunarExpiry = lunarCalendar.solar2lunar(parts.year, parts.month, parts.day);
-  return lunarExpiry ? `\n农历日期: ${lunarExpiry.fullStr}` : '';
-}
 
 function resolveReminderSetting(subscription) {
   const defaultDays = subscription && subscription.reminderDays !== undefined ? Number(subscription.reminderDays) : 7;
@@ -71,7 +57,6 @@ function formatMatchedReminderRule(rule) {
 }
 
 function formatNotificationContent(subscriptions, config, paymentLine = null) {
-  const showLunar = config.SHOW_LUNAR === true;
   const timezone = config?.TIMEZONE || 'UTC';
   let content = '';
 
@@ -83,11 +68,6 @@ function formatNotificationContent(subscriptions, config, paymentLine = null) {
 
     const expiryDateObj = new Date(sub.expiryDate);
     const formattedExpiryDate = formatTimeInTimezone(expiryDateObj, timezone, 'date');
-
-    let lunarExpiryText = '';
-    if (showLunar) {
-      lunarExpiryText = formatLunarExpiryText(expiryDateObj, timezone);
-    }
 
     let statusText = '';
     let statusEmoji = '';
@@ -109,7 +89,6 @@ function formatNotificationContent(subscriptions, config, paymentLine = null) {
       ? `提醒策略: ${formatMatchedReminderRule(sub.matchedReminderRule)}`
       : `提醒策略: 提前 ${reminderSetting.value} ${reminderSetting.unit === 'hour' ? '小时' : '天'}${reminderSuffix}`;
 
-    const calendarType = sub.useLunar ? '农历' : '公历';
     const autoRenewText = sub.autoRenew ? '是' : '否';
     const formattedAmount = formatAmount(sub.amount, sub.currency || 'CNY');
     const amountText = formattedAmount ? `\n金额: ${formattedAmount}/周期` : '';
@@ -117,8 +96,7 @@ function formatNotificationContent(subscriptions, config, paymentLine = null) {
     const subscriptionContent = `${statusEmoji} **${sub.name}**
 类型: ${typeText} ${periodText}
 分类: ${categoryText}${amountText}${paymentLine ? paymentLine(sub) : ''}
-日历类型: ${calendarType}
-到期日期: ${formattedExpiryDate}${lunarExpiryText}
+到期日期: ${formattedExpiryDate}
 自动续期: ${autoRenewText}
 ${reminderText}
 到期状态: ${statusText}`;

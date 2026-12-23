@@ -5,9 +5,8 @@ import adminPage from '../../src/views/adminPage.html';
 // 直接运行表单的日期函数，验证预览值而不依赖浏览器本地时区。
 const calendar = adminPage.slice(adminPage.indexOf('    function normalizeDateString('),
   adminPage.indexOf('    function validateForm('));
-const lunar = adminPage.slice(adminPage.indexOf('    const lunarCalendar ='), adminPage.indexOf('const lunarBiz ='));
-const { nextFixedRenewal, nextSolarRenewal, nextLunarRenewal, formatDateInputInTimezone } = new Function(
-  lunar + calendar + '\nreturn { nextFixedRenewal, nextSolarRenewal, nextLunarRenewal, formatDateInputInTimezone };'
+const { nextFixedRenewal, nextPeriodicRenewal, formatDateInputInTimezone } = new Function(
+  calendar + '\nreturn { nextFixedRenewal, nextPeriodicRenewal, formatDateInputInTimezone };'
 )();
 
 describe('下一个续订日', () => {
@@ -38,17 +37,16 @@ describe('下一个续订日', () => {
     expect(nextFixedRenewal('2027-12-31', '2019-10-10', 6, 30)).toBe('2028-04-30');
   });
 
-  it('非固定日的公历循环订阅也可从多年前开始，跳过已经结束的周期', () => {
-    expect(nextSolarRenewal('2026-12-22', '2019-08-07', 1, 'month')).toBe('2027-01-07');
-    expect(nextSolarRenewal('2026-12-22', '2019-12-25', 1, 'year')).toBe('2026-12-25');
-    expect(nextSolarRenewal('2026-12-22', '2019-01-01', 1, 'day')).toBe('2026-12-23');
-    expect(nextSolarRenewal('2026-12-22', '2026-12-23', 7, 'day')).toBe('2026-12-30');
+  it('非固定日的循环订阅也可从多年前开始，跳过已经结束的周期', () => {
+    expect(nextPeriodicRenewal('2026-12-22', '2019-08-07', 1, 'month')).toBe('2027-01-07');
+    expect(nextPeriodicRenewal('2026-12-22', '2019-12-25', 1, 'year')).toBe('2026-12-25');
+    expect(nextPeriodicRenewal('2026-12-22', '2019-01-01', 1, 'day')).toBe('2026-12-23');
+    expect(nextPeriodicRenewal('2026-12-22', '2026-12-23', 7, 'day')).toBe('2026-12-30');
   });
 
-  it('历史农历周期也能推至下一期，按天计算可跨年', () => {
-    expect(nextLunarRenewal('2026-12-22', '2019-08-07', 1, 'month')).toBe('2027-01-14');
-    expect(nextLunarRenewal('2026-12-22', '2023-01-22', 1, 'year')).toBe('2027-02-06');
-    expect(nextLunarRenewal('2026-12-31', '2019-08-07', 1, 'day')).toBe('2027-01-01');
+  it('按日跨年、月末跨闰年时按目标月天数计算', () => {
+    expect(nextPeriodicRenewal('2026-12-31', '2019-08-07', 1, 'day')).toBe('2027-01-01');
+    expect(nextPeriodicRenewal('2028-02-01', '2028-01-31', 1, 'month', true)).toBe('2028-02-29');
   });
 });
 
@@ -81,7 +79,7 @@ describe('分类标签多选', () => {
 
 describe('admin page subscription list', () => {
   const renderLogo = new Function('Platforms',
-    adminPage.slice(adminPage.indexOf('    function escapeHtml('), adminPage.indexOf('    // 农历转换工具函数')) +
+    adminPage.slice(adminPage.indexOf('    function escapeHtml('), adminPage.indexOf('    function safeSetStorage(')) +
     '\nreturn subscriptionLogo;')({ logo: () => '<span>图标</span>' });
 
   it('仅图标在新标签页打开网址，名称及查询参数正确转义', () => {
@@ -102,9 +100,8 @@ describe('admin page subscription list', () => {
     expect(adminPage).not.toMatch(/window\.(startDatePicker|expiryDatePicker)\b/);
   });
 
-  it('re-renders the subscription table when the lunar display checkbox changes', () => {
-    expect(adminPage).toMatch(
-      /listShowLunar\.addEventListener\(['"]change['"],\s*handleListLunarToggle\)/
-    );
+  it('日历格只显示当天数字，手动改日期会重新对齐固定日', () => {
+    expect(adminPage).toContain('dayElement.textContent = String(date.getDate())');
+    expect(adminPage).toContain("renewalInput.addEventListener('change', alignFixedDay)");
   });
 });

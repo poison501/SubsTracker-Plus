@@ -48,6 +48,35 @@ beforeEach(async () => {
 });
 
 describe('GET /api/backup', () => {
+  it('读取旧记录时忽略已移除的选项，不改写原始数据，恢复后仍保留日期和付款快照', async () => {
+    const headers = { Cookie: await loginCookie(), 'Content-Type': 'application/json' };
+    const config = { ...await getConfig(env), RETIRED_OPTION: true };
+    await putKVJson(env, 'config', config);
+    const sub = {
+      ...requiredFields, id: 'old', name: '会员', periodUnit: 'month', periodValue: 1,
+      expiryDate: '2028-02-29', fixedDay: 30, autoRenew: false, isActive: true,
+      paymentHistory: [{ type: 'initial', amount: 10, date: '2026-01-01', currency: 'CNY' }]
+    };
+    const stored = { ...sub, retiredOption: true };
+    await subRepo.save(env, stored);
+    const get = async path => (await app.request(path, { headers }, env)).json();
+    expect((await get('/api/subscriptions'))[0]).not.toHaveProperty('retiredOption');
+    expect(await get('/api/config')).not.toHaveProperty('RETIRED_OPTION');
+    const backup = await get('/api/backup');
+    expect(backup.subscriptions).toEqual([sub]);
+    expect(backup.config).not.toHaveProperty('RETIRED_OPTION');
+    expect(JSON.parse(await env.SUBSCRIPTIONS_KV.get('sub:old'))).toEqual(stored);
+    expect(JSON.parse(await env.SUBSCRIPTIONS_KV.get('config'))).toEqual(config);
+
+    const restore = await app.request('/api/restore', {
+      method: 'POST', headers, body: JSON.stringify({
+        backup: { subscriptions: [stored], config: { RETIRED_OPTION: true } }, mode: 'replace'
+      })
+    }, env);
+    expect(restore.status).toBe(200);
+    expect(JSON.parse(await env.SUBSCRIPTIONS_KV.get('sub:old'))).toEqual(sub);
+  });
+
   it('固定日经过备份恢复后仍从二月末恢复到三月 30 日', async () => {
     const headers = { Cookie: await loginCookie(), 'Content-Type': 'application/json' };
     const created = await app.request('/api/subscriptions', {

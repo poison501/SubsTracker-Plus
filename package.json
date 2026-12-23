@@ -27,7 +27,6 @@
     "cloudflare-workers",
     "subscription-management",
     "notification",
-    "lunar-calendar",
     "hono"
   ],
   "license": "MIT"

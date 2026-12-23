@@ -103,12 +103,6 @@ export async function handleExportBackup(request, env) {
       reminderRules[sub.id] = rules;
     }
 
-    // 导出体不附带运行时附加字段
-    const cleanSubs = subscriptions.map((sub) => {
-      const { reminderRules: _rr, reminderRulesSummary: _rs, ...rest } = sub || {};
-      return rest;
-    });
-
     const backup = {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
@@ -118,7 +112,7 @@ export async function handleExportBackup(request, env) {
       config: buildExportConfig(config, includeSecrets),
       categories,
       paymentMethods: await listPaymentMethods(env),
-      subscriptions: cleanSubs,
+      subscriptions,
       reminderRules
     };
 
@@ -164,7 +158,7 @@ function validateSubscriptionEntry(sub, index) {
     return `subscriptions[${index}] 缺少有效 expiryDate`;
   }
   if (sub.fixedDay != null && (!Number.isInteger(sub.fixedDay) || sub.fixedDay < 1 || sub.fixedDay > 31 ||
-      sub.periodUnit !== 'month' || sub.useLunar || sub.endOfMonth)) {
+      sub.periodUnit !== 'month' || sub.endOfMonth)) {
     return `subscriptions[${index}] 的每月固定日期无效`;
   }
   return null;
@@ -314,7 +308,8 @@ export async function handleImportBackup(request, env) {
 
     // 先在内存中规范化提醒规则并同步 legacy 提醒字段，避免逐条回写引发大量 KV 子请求
     const subsToWrite = incomingSubs.map((sub) => {
-      const { reminderRules: inlineRules, reminderRulesSummary: _rs, ...rest } = sub;
+      const inlineRules = sub.reminderRules;
+      const rest = subRepo.subscriptionFields(sub);
       let rules = Array.isArray(rulesMap[sub.id]) ? rulesMap[sub.id] : null;
       if (!rules && Array.isArray(inlineRules)) rules = inlineRules;
       if (rules !== null) {

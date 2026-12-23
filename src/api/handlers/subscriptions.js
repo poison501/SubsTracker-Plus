@@ -12,8 +12,7 @@ import {
 import { getConfig } from '../../data/config.js';
 import { feishuPaymentLine } from '../../services/notify/feishu.js';
 import { sendNotificationToAllChannels } from '../../services/notify/index.js';
-import { lunarCalendar } from '../../core/lunar.js';
-import { formatTimeInTimezone, formatTimezoneDisplay, getTimezoneDateParts } from '../../core/time.js';
+import { formatTimeInTimezone, formatTimezoneDisplay } from '../../core/time.js';
 import { formatAmount } from '../../core/currency-format.js';
 import { extractTagsFromSubscriptions, parseJsonObject } from '../utils.js';
 
@@ -27,21 +26,10 @@ async function testSingleSubscriptionNotification(id, env) {
 
     const title = `手动测试通知: ${subscription.name}`;
 
-    const showLunar = config.SHOW_LUNAR === true;
-    let lunarExpiryText = '';
-
-    if (showLunar) {
-      const timezoneForLunar = config?.TIMEZONE || 'UTC';
-      const expiryParts = getTimezoneDateParts(subscription.expiryDate, timezoneForLunar);
-      const lunarExpiry = lunarCalendar.solar2lunar(expiryParts.year, expiryParts.month, expiryParts.day);
-      lunarExpiryText = lunarExpiry ? ` (农历: ${lunarExpiry.fullStr})` : '';
-    }
-
     const timezone = config?.TIMEZONE || 'UTC';
     const formattedExpiryDate = formatTimeInTimezone(new Date(subscription.expiryDate), timezone, 'date');
     const currentTime = formatTimeInTimezone(new Date(), timezone, 'datetime');
 
-    const calendarType = subscription.useLunar ? '农历' : '公历';
     const autoRenewText = subscription.autoRenew ? '是' : '否';
     const formattedAmount = formatAmount(subscription.amount, subscription.currency || 'CNY');
     const amountText = formattedAmount ? `\n金额: ${formattedAmount}/周期` : '';
@@ -52,8 +40,7 @@ async function testSingleSubscriptionNotification(id, env) {
     const commonContent = payment => `**订阅详情**
 类型: ${subscription.customType || '其他'}${amountText}
 分类: ${categoryText}${payment}
-日历类型: ${calendarType}
-到期日期: ${formattedExpiryDate}${lunarExpiryText}
+到期日期: ${formattedExpiryDate}
 自动续期: ${autoRenewText}
 备注: ${subscription.notes || '无'}
 发送时间: ${currentTime}

@@ -365,7 +365,7 @@ export function getTodayDateStringInTimezone(timezone = 'UTC', now) {
  * @param {number} amount
  * @param {'day'|'month'|'year'} unit
  * @param {string} [timezone='UTC']
- * @param {{ endOfMonth?: boolean, fixedDay?: number }} [options] 公历月周期可选择月末或固定日
+ * @param {{ endOfMonth?: boolean, fixedDay?: number }} [options] 按月续订时可选择月末或固定日
  * @returns {Date}
  */
 export function addCalendarPeriodInTimezone(value, amount, unit, timezone = 'UTC', options = {}) {

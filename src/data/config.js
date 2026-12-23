@@ -11,7 +11,6 @@ const DEFAULT_CONFIG = {
   WEBHOOK_METHOD: 'POST',
   WEBHOOK_HEADERS: '',
   WEBHOOK_TEMPLATE: '',
-  SHOW_LUNAR: false,
   WECHATBOT_WEBHOOK: '',
   WECHATBOT_MSG_TYPE: 'text',
   WECHATBOT_AT_MOBILES: '',
@@ -57,7 +56,10 @@ async function getConfig(env) {
     try {
       const parsed = JSON.parse(data);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        config = parsed;
+        // 旧配置里已取消的选项不再传给页面或写回备份。
+        config = Object.fromEntries(Object.entries(parsed).filter(
+          ([key]) => key === 'JWT_SECRET' || Object.hasOwn(DEFAULT_CONFIG, key)
+        ));
       }
     } catch (err) {
       console.error('[配置] KV 配置 JSON 解析失败，回退默认配置:', err);

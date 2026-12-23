@@ -22,6 +22,20 @@
 const KEY_INDEX = 'sub_index';
 const KEY_PREFIX = 'sub:';
 
+// 旧记录和备份只读取当前订阅字段。付款快照原样保留，提醒规则单独存储。
+const SUBSCRIPTION_FIELDS = new Set([
+  'id', 'name', 'websiteUrl', 'subscriptionMode', 'customType', 'category', 'tags', 'notes',
+  'startDate', 'expiryDate', 'periodValue', 'periodUnit', 'endOfMonth', 'fixedDay',
+  'reminderUnit', 'reminderValue', 'reminderDays', 'reminderHours',
+  'amount', 'currency', 'paymentMethodId', 'lastPaymentDate', 'paymentHistory',
+  'isActive', 'autoRenew', 'createdAt', 'updatedAt'
+]);
+
+/** @param {Record<string, any>} record */
+export function subscriptionFields(record) {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => SUBSCRIPTION_FIELDS.has(key)));
+}
+
 /**
  * 读取订阅 ID 列表（索引）。
  *
@@ -70,7 +84,7 @@ export async function getById(env, id) {
   const raw = await env.SUBSCRIPTIONS_KV.get(KEY_PREFIX + id);
   if (!raw) return null;
   try {
-    return JSON.parse(raw);
+    return subscriptionFields(JSON.parse(raw));
   } catch (err) {
     console.error('[sub-repo] 反序列化失败:', id, err);
     return null;

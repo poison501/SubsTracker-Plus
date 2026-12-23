@@ -5,7 +5,7 @@
 
 用一个自托管的订阅清单，查看**下次什么时候续费、这次从哪张卡扣款、换成本币花了多少**。运行在 Cloudflare Workers 上，使用 Workers KV 保存数据。
 
-本项目在 [wangwangit/SubsTracker](https://github.com/wangwangit/SubsTracker) 的基础上二次开发，原作者为 **一只会飞的旺旺**。沿用上游的订阅管理、农历周期、多规则提醒、通知渠道和备份恢复能力，重点扩展了支付方式、续订日期和多币种账单管理。[上游基准版本](https://github.com/wangwangit/SubsTracker/commit/2d7dc95460628d963f2eade3e7deb9e72397d33c) · [MIT 许可](LICENSE)
+本项目在 [wangwangit/SubsTracker](https://github.com/wangwangit/SubsTracker) 的基础上二次开发，原作者为 **一只会飞的旺旺**。沿用上游的订阅管理、多规则提醒、通知渠道和备份恢复能力，重点扩展了支付方式、续订日期和多币种账单管理。[上游基准版本](https://github.com/wangwangit/SubsTracker/commit/2d7dc95460628d963f2eade3e7deb9e72397d33c) · [MIT 许可](LICENSE)
 
 [功能变化](#功能变化) · [界面预览](#界面预览) · [本地体验](#本地体验) · [部署](#部署) · [使用说明](#使用说明)
 

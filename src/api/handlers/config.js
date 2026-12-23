@@ -165,8 +165,6 @@ async function handleUpdateConfig(request, env) {
       WEBHOOK_HEADERS: mergeSecretField(config, newConfig, 'WEBHOOK_HEADERS', clearSecretFields),
       WEBHOOK_TEMPLATE: pickRawString(newConfig, config, 'WEBHOOK_TEMPLATE', ''),
 
-      SHOW_LUNAR: newConfig.SHOW_LUNAR !== undefined ? newConfig.SHOW_LUNAR === true : config.SHOW_LUNAR === true,
-
       WECHATBOT_WEBHOOK: mergeSecretField(config, newConfig, 'WECHATBOT_WEBHOOK', clearSecretFields),
       WECHATBOT_MSG_TYPE: pickString(newConfig, config, 'WECHATBOT_MSG_TYPE', 'text') || 'text',
       WECHATBOT_AT_MOBILES: pickString(newConfig, config, 'WECHATBOT_AT_MOBILES', ''),

@@ -1,4 +1,3 @@
-// 注：本文件暂不启用 // @ts-check，因 lunar 库返回类型分支较多，类型清理推迟到后续 Task。
 /**
  * 定时任务调度器
  *
@@ -39,16 +38,13 @@ import {
   MS_PER_HOUR,
   getNowInTimezone,
   getDaysBetween,
-  getTimezoneDateParts,
   getTimezoneMidnightTimestamp,
-  addCalendarPeriodInTimezone,
-  getTimestampForTimezoneParts
+  addCalendarPeriodInTimezone
 } from '../core/time.js';
 import { feishuPaymentLine } from './notify/feishu.js';
 import { formatNotificationContent } from './notify/reminder.js';
 import { dispatch } from './notify/dispatch.js';
 import { shouldFire } from './notify/reminder-engine.js';
-import { lunarCalendar, lunarBiz } from '../core/lunar.js';
 
 const DEDUPE_TTL_SEC = 60 * 60 * 48; // 48h
 const LAST_FIRE_TTL_SEC = 60 * 60 * 24 * 60; // 60 天
@@ -398,8 +394,6 @@ export async function checkExpiringSubscriptions(env) {
 /**
  * 自动续订：把已过期的订阅按周期推进，生成 auto 类型支付记录。
  *
- * 按"cycle / reset 模式 + 公历 / 农历分支。
- *
  * @param {any} sub
  * @param {Date} now UTC 时刻
  * @param {string} timezone
@@ -421,68 +415,24 @@ function autoRenew(sub, now, timezone, config, source) {
   const periods = [];
   const nowMidnight = getTimezoneMidnightTimestamp(now, tz);
 
-  /**
-   * @param {number} y
-   * @param {number} m
-   * @param {number} d
-   */
-  function atTimezoneMidnight(y, m, d) {
-    const ts = getTimestampForTimezoneParts(
-      { year: y, month: m, day: d, hour: 0, minute: 0, second: 0 },
-      tz
-    );
-    return new Date(ts);
-  }
-
-  if (sub.useLunar) {
-    if (mode === 'reset') {
-      const p = getTimezoneDateParts(now, tz);
-      const baseLunar = lunarCalendar.solar2lunar(p.year, p.month, p.day);
-      if (!baseLunar) return null;
-      const nextLunar = lunarBiz.addLunarPeriod(baseLunar, periodValue, periodUnit);
-      const solar = nextLunar ? lunarBiz.lunar2solar(nextLunar) : null;
-      if (!solar) return null;
-      expiryDate = atTimezoneMidnight(solar.year, solar.month, solar.day);
-      if (Number.isNaN(expiryDate.getTime())) return null;
-      periods.push({ start: new Date(now), end: expiryDate });
-    } else {
-      const parts = getTimezoneDateParts(expiryDate, tz);
-      let lunar = lunarCalendar.solar2lunar(parts.year, parts.month, parts.day);
-      while (getTimezoneMidnightTimestamp(expiryDate, tz) <= nowMidnight) {
-        if (!lunar) break;
-        const prevMid = getTimezoneMidnightTimestamp(expiryDate, tz);
-        lunar = lunarBiz.addLunarPeriod(lunar, periodValue, periodUnit);
-        const solar = lunar ? lunarBiz.lunar2solar(lunar) : null;
-        if (!solar) break;
-        const nextDate = atTimezoneMidnight(solar.year, solar.month, solar.day);
-        const nextMid = getTimezoneMidnightTimestamp(nextDate, tz);
-        if (Number.isNaN(nextMid) || nextMid <= prevMid) break;
-        periods.push({ start: expiryDate, end: nextDate });
-        expiryDate = nextDate;
-        if (periods.length >= 60) break;
-      }
-    }
+  // 固定日从到期月份接续，避免二月末到期、三月初执行时跳过三月。
+  if (mode === 'reset' && !(periodUnit === 'month' && sub.fixedDay)) {
+    const resetBase = new Date(nowMidnight);
+    const nextDate = addCalendarPeriodInTimezone(resetBase, periodValue, periodUnit, tz, {
+      endOfMonth: !!sub.endOfMonth
+    });
+    if (Number.isNaN(nextDate.getTime())) return null;
+    expiryDate = nextDate;
+    periods.push({ start: new Date(now), end: expiryDate });
   } else {
-    // 固定日从到期月份接续，避免二月末到期、三月初执行时跳过三月。
-    if (mode === 'reset' && !(periodUnit === 'month' && sub.fixedDay)) {
-      const p = getTimezoneDateParts(now, tz);
-      const resetBase = atTimezoneMidnight(p.year, p.month, p.day);
-      const nextDate = addCalendarPeriodInTimezone(resetBase, periodValue, periodUnit, tz, {
-        endOfMonth: !!sub.endOfMonth
-      });
-      if (Number.isNaN(nextDate.getTime())) return null;
+    while (getTimezoneMidnightTimestamp(expiryDate, tz) <= nowMidnight) {
+      const prevMid = getTimezoneMidnightTimestamp(expiryDate, tz);
+      const nextDate = addCalendarPeriodInTimezone(expiryDate, periodValue, periodUnit, tz, sub);
+      const nextMid = getTimezoneMidnightTimestamp(nextDate, tz);
+      if (Number.isNaN(nextMid) || nextMid <= prevMid) break;
+      periods.push({ start: expiryDate, end: nextDate });
       expiryDate = nextDate;
-      periods.push({ start: new Date(now), end: expiryDate });
-    } else {
-      while (getTimezoneMidnightTimestamp(expiryDate, tz) <= nowMidnight) {
-        const prevMid = getTimezoneMidnightTimestamp(expiryDate, tz);
-        const nextDate = addCalendarPeriodInTimezone(expiryDate, periodValue, periodUnit, tz, sub);
-        const nextMid = getTimezoneMidnightTimestamp(nextDate, tz);
-        if (Number.isNaN(nextMid) || nextMid <= prevMid) break;
-        periods.push({ start: expiryDate, end: nextDate });
-        expiryDate = nextDate;
-        if (periods.length >= 120) break;
-      }
+      if (periods.length >= 120) break;
     }
   }
 

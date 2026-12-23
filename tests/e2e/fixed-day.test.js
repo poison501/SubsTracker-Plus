@@ -26,7 +26,7 @@ beforeEach(async () => {
 
 afterEach(() => vi.useRealTimers());
 
-describe('公历月固定日', () => {
+describe('每月固定日', () => {
   it('1–31 日在平年、闰年和跨年时始终取指定日或当月最后一天', () => {
     for (const tz of [timezone, 'America/Los_Angeles']) {
       for (let fixedDay = 1; fixedDay <= 31; fixedDay++) {
@@ -102,7 +102,7 @@ describe('公历月固定日', () => {
     const { subscription } = await createSubscription(fields, env);
     const original = await getById(env, subscription.id);
     for (const patch of [{ fixedDay: 0 }, { fixedDay: 32 }, { fixedDay: 1.5 }, { fixedDay: true },
-      { fixedDay: 'bad' }, { useLunar: true }, { endOfMonth: true }, { periodUnit: 'day' }]) {
+      { fixedDay: 'bad' }, { endOfMonth: true }, { periodUnit: 'day' }]) {
       expect((await createSubscription({ ...fields, ...patch }, env)).success).toBe(false);
       expect((await updateSubscription(subscription.id, { ...fields, ...patch }, env)).success).toBe(false);
     }

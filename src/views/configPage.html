@@ -139,14 +139,6 @@
             </select>
             <p class="mt-1 text-sm text-gray-500">选择系统的外观风格</p>
           </div>
-          
-          <div class="mb-6">
-            <label class="inline-flex items-center">
-              <input type="checkbox" id="showLunarGlobal" class="form-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" checked>
-              <span class="ml-2 text-sm text-gray-700">在通知中显示农历日期</span>
-            </label>
-            <p class="mt-1 text-sm text-gray-500">控制是否在通知消息中包含农历日期信息</p>
-          </div>
         </div>
 
 
@@ -958,9 +950,6 @@
           notificationHoursInput.value = hours.join(', ');
         }
 
-        // 加载农历显示设置
-        document.getElementById('showLunarGlobal').checked = config.SHOW_LUNAR === true;
-
         // 动态生成时区选项，并设置保存的值
         generateTimezoneOptions(config.TIMEZONE || 'Asia/Shanghai');
 
@@ -1177,7 +1166,6 @@
         TG_TOPIC_ID: (document.getElementById('tgTopicId') && document.getElementById('tgTopicId').value.trim()) || '',
         WEBHOOK_METHOD: document.getElementById('webhookMethod').value,
         WEBHOOK_TEMPLATE: document.getElementById('webhookTemplate').value.trim(),
-        SHOW_LUNAR: document.getElementById('showLunarGlobal').checked,
         WECHATBOT_MSG_TYPE: document.getElementById('wechatbotMsgType').value,
         WECHATBOT_AT_MOBILES: document.getElementById('wechatbotAtMobiles').value.trim(),
         WECHATBOT_AT_ALL: document.getElementById('wechatbotAtAll').checked.toString(),

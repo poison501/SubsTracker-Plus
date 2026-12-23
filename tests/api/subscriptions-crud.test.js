@@ -96,14 +96,14 @@ describe('保存过期订阅时的自动续订设置', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it.each([false, true])('新建时关闭自动续订应保留过去的到期日（农历=%s）', async (useLunar) => {
+  it('新建时关闭自动续订应保留过去的到期日', async () => {
     const cookie = await loginCookie();
     const res = await app.request('/api/subscriptions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
         ...requiredFields, name: 'Expired', expiryDate: expiredDate, periodValue: 1,
-        periodUnit: 'month', autoRenew: false, useLunar
+        periodUnit: 'month', autoRenew: false
       })
     }, env);
     expect(res.status).toBe(201);
@@ -114,23 +114,18 @@ describe('保存过期订阅时的自动续订设置', () => {
     expect(saved.paymentHistory[0].periodEnd).toBe(expiredIso);
   });
 
-  it.each([
-    { useLunar: false, autoRenew: false },
-    { useLunar: true, autoRenew: false },
-    { useLunar: false, autoRenew: undefined },
-    { useLunar: true, autoRenew: undefined }
-  ])('编辑时关闭或沿用已关闭的自动续订应保留到期日（%j）', async ({ useLunar, autoRenew }) => {
+  it.each([false, undefined])('编辑时关闭或沿用已关闭的自动续订应保留到期日（%s）', async (autoRenew) => {
     const cookie = await loginCookie();
     await subRepo.save(env, {
       id: 'expired', name: 'Expired', expiryDate: expiredIso,
-      autoRenew: autoRenew !== undefined, isActive: true, useLunar, paymentHistory: []
+      autoRenew: autoRenew !== undefined, isActive: true, paymentHistory: []
     });
     const res = await app.request('/api/subscriptions/expired', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
         name: 'Edited', expiryDate: expiredDate, periodValue: 1,
-        periodUnit: 'month', autoRenew, useLunar
+        periodUnit: 'month', autoRenew
       })
     }, env);
     expect(res.status).toBe(200);
@@ -140,11 +135,11 @@ describe('保存过期订阅时的自动续订设置', () => {
     expect(saved.paymentHistory).toEqual([]);
   });
 
-  it.each([false, true])('开启自动续订时新建和编辑仍推进过期日期（农历=%s）', async (useLunar) => {
+  it('开启自动续订时新建和编辑仍推进过期日期', async () => {
     const cookie = await loginCookie();
     const fields = {
       ...requiredFields, name: 'Renewing', expiryDate: expiredDate, periodValue: 1,
-      periodUnit: 'month', autoRenew: true, useLunar
+      periodUnit: 'month', autoRenew: true
     };
     const create = await app.request('/api/subscriptions', {
       method: 'POST',

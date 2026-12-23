@@ -1,9 +1,8 @@
-// 注：本文件暂不启用 // @ts-check，因 lunar 库返回类型分支较多，类型清理推迟到后续 Task。
 /**
  * 订阅业务层
  *
  * 本文件负责"订阅生命周期"相关的业务规则（创建时自动推算到期日、续订生成支付记录、
- * 删除支付记录回退周期、农历周期推算、初始支付记录等）。
+ * 删除支付记录回退周期、初始支付记录等）。
  *
  * 重构：
  * - 数据存储从单 Key 数组改为 sub:{id} 多 Key（见 subscriptions.repo.js）
@@ -24,7 +23,6 @@ import {
   getTimezoneMidnightTimestamp,
   parseDateInputInTimezone
 } from '../core/time.js';
-import { lunarCalendar, lunarBiz } from '../core/lunar.js';
 import { resolveReminderSetting } from '../services/notify/reminder.js';
 import * as subRepo from './subscriptions.repo.js';
 import { addCategory } from './categories.js';
@@ -60,31 +58,17 @@ function parseOptionalDateInTimezone(value, timezone) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/**
- * @param {number} year
- * @param {number} month
- * @param {number} day
- * @param {string} timezone
- * @returns {Date}
- */
-function buildTimezoneDate(year, month, day, timezone) {
-  return parseDateInputInTimezone(
-    `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-    timezone
-  );
-}
-
 const VALID_PERIOD_UNITS = new Set(['day', 'month', 'year']);
 
 // 老记录没有 fixedDay。更新时省略表示保留，显式 null 表示取消。
-function resolveCalendarRule(input, periodUnit, useLunar, existing = {}) {
-  const endOfMonth = !useLunar && !!(input.endOfMonth ?? existing.endOfMonth);
-  const eligible = periodUnit === 'month' && !useLunar && !endOfMonth;
+function resolveCalendarRule(input, periodUnit, existing = {}) {
+  const endOfMonth = !!(input.endOfMonth ?? existing.endOfMonth);
+  const eligible = periodUnit === 'month' && !endOfMonth;
   const value = input.fixedDay === undefined
     ? (eligible ? existing.fixedDay : undefined)
     : input.fixedDay;
   if (value == null || value === '') return { endOfMonth };
-  if (!eligible) return { error: '固定日期仅适用于公历月周期，不能同时选择月末' };
+  if (!eligible) return { error: '固定日期仅适用于按月续订，不能同时选择月末' };
   const fixedDay = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
   if (!Number.isInteger(fixedDay) || fixedDay < 1 || fixedDay > 31) {
     return { error: '每月固定日期必须为 1 到 31 之间的整数' };
@@ -93,7 +77,7 @@ function resolveCalendarRule(input, periodUnit, useLunar, existing = {}) {
 }
 
 // 手动指定到期月份时也应用固定日。旧周期继续按原到期日期推进。
-function resolveSolarExpiry(expiry, periodValue, periodUnit, timezone, rule, catchUpTo) {
+function resolveExpiryDate(expiry, periodValue, periodUnit, timezone, rule, catchUpTo) {
   let date = rule.fixedDay
     ? addCalendarPeriodInTimezone(expiry, 0, 'month', timezone, rule)
     : expiry;
@@ -293,38 +277,10 @@ async function createSubscription(subscription, env) {
     const { periodValue, periodUnit } = periodParsed;
     const hasExplicitPeriod = Boolean(subscription.periodValue && subscription.periodUnit);
 
-    const useLunar = !!subscription.useLunar;
-    const rule = resolveCalendarRule(subscription, periodUnit, useLunar);
+    const rule = resolveCalendarRule(subscription, periodUnit);
     if (rule.error) return { success: false, message: rule.error };
-    if (useLunar) {
-      const expiryParts = getTimezoneDateParts(expiryDate, timezone);
-      let lunar = lunarCalendar.solar2lunar(
-        expiryParts.year,
-        expiryParts.month,
-        expiryParts.day
-      );
-      if (!lunar) {
-        return { success: false, message: '农历日期超出支持范围（1900-2100年）' };
-      }
-
-      if (autoRenew && hasExplicitPeriod) {
-        let guard = 0;
-        while (getTimezoneMidnightTimestamp(expiryDate, timezone) < todayMidnight && guard < 120) {
-          const prevMid = getTimezoneMidnightTimestamp(expiryDate, timezone);
-          lunar = lunarBiz.addLunarPeriod(lunar, periodValue, periodUnit);
-          const solar = lunar ? lunarBiz.lunar2solar(lunar) : null;
-          if (!solar) break;
-          const nextDate = buildTimezoneDate(solar.year, solar.month, solar.day, timezone);
-          const nextMid = getTimezoneMidnightTimestamp(nextDate, timezone);
-          if (Number.isNaN(nextMid) || nextMid <= prevMid) break;
-          expiryDate = nextDate;
-          guard++;
-        }
-      }
-    } else {
-      expiryDate = resolveSolarExpiry(expiryDate, periodValue, periodUnit, timezone, rule,
-        autoRenew && hasExplicitPeriod ? todayMidnight : null);
-    }
+    expiryDate = resolveExpiryDate(expiryDate, periodValue, periodUnit, timezone, rule,
+      autoRenew && hasExplicitPeriod ? todayMidnight : null);
 
     const reminderSetting = resolveReminderSetting(subscription);
     const normalizedStartDate = startDate.toISOString();
@@ -364,7 +320,6 @@ async function createSubscription(subscription, env) {
       }],
       isActive: subscription.isActive !== false,
       autoRenew,
-      useLunar: useLunar,
       createdAt: new Date().toISOString()
     };
 
@@ -432,37 +387,10 @@ async function updateSubscription(id, subscription, env) {
     const { periodValue, periodUnit } = periodParsed;
     const hasExplicitPeriod = Boolean(subscription.periodValue && subscription.periodUnit);
 
-    const useLunar = !!(subscription.useLunar ?? existing.useLunar);
-    const rule = resolveCalendarRule(subscription, periodUnit, useLunar, existing);
+    const rule = resolveCalendarRule(subscription, periodUnit, existing);
     if (rule.error) return { success: false, message: rule.error };
-    if (useLunar) {
-      const expiryParts = getTimezoneDateParts(expiryDate, timezone);
-      let lunar = lunarCalendar.solar2lunar(
-        expiryParts.year,
-        expiryParts.month,
-        expiryParts.day
-      );
-      if (!lunar) {
-        return { success: false, message: '农历日期超出支持范围（1900-2100年）' };
-      }
-      if (autoRenew && getTimezoneMidnightTimestamp(expiryDate, timezone) < todayMidnight && hasExplicitPeriod) {
-        let guard = 0;
-        while (getTimezoneMidnightTimestamp(expiryDate, timezone) < todayMidnight && guard < 120) {
-          const prevMid = getTimezoneMidnightTimestamp(expiryDate, timezone);
-          lunar = lunarBiz.addLunarPeriod(lunar, periodValue, periodUnit);
-          const solar = lunar ? lunarBiz.lunar2solar(lunar) : null;
-          if (!solar) break;
-          const nextDate = buildTimezoneDate(solar.year, solar.month, solar.day, timezone);
-          const nextMid = getTimezoneMidnightTimestamp(nextDate, timezone);
-          if (Number.isNaN(nextMid) || nextMid <= prevMid) break;
-          expiryDate = nextDate;
-          guard++;
-        }
-      }
-    } else {
-      expiryDate = resolveSolarExpiry(expiryDate, periodValue, periodUnit, timezone, rule,
-        autoRenew && hasExplicitPeriod ? todayMidnight : null);
-    }
+    expiryDate = resolveExpiryDate(expiryDate, periodValue, periodUnit, timezone, rule,
+      autoRenew && hasExplicitPeriod ? todayMidnight : null);
 
     const reminderSource = {
       reminderUnit:
@@ -576,7 +504,6 @@ async function updateSubscription(id, subscription, env) {
       paymentHistory,
       isActive: subscription.isActive !== undefined ? subscription.isActive : existing.isActive,
       autoRenew,
-      useLunar: useLunar,
       updatedAt: new Date().toISOString()
     };
 
@@ -628,7 +555,6 @@ async function deleteSubscription(id, env) {
  * 业务规则：
  * - reset 模式：以支付日期为新开始
  * - cycle 模式：现到期日 > 支付日 时接续，否则以支付日为新开始
- * - 农历模式按农历周期推算
  *
  * @param {string} id
  * @param {any} env
@@ -680,48 +606,23 @@ async function manualRenewSubscription(id, env, options = {}) {
           : new Date(paymentDate);
     }
 
-    let newExpiryDate;
-    if (subscription.useLunar) {
-      const solarStart = getTimezoneDateParts(newStartDate, timezone);
-      const lunar = lunarCalendar.solar2lunar(solarStart.year, solarStart.month, solarStart.day);
-      if (!lunar) {
-        return { success: false, message: '农历日期超出支持范围（1900-2100年）' };
-      }
-      let nextLunar = lunar;
-      for (let i = 0; i < periodMultiplier; i++) {
-        nextLunar = lunarBiz.addLunarPeriod(
-          nextLunar,
-          Number(subscription.periodValue),
-          subscription.periodUnit
-        );
-        if (!nextLunar) {
-          return { success: false, message: '农历续订日期超出支持范围（1900-2100年）' };
-        }
-      }
-      const solar = lunarBiz.lunar2solar(nextLunar);
-      if (!solar) {
-        return { success: false, message: '农历续订日期超出支持范围（1900-2100年）' };
-      }
-      newExpiryDate = buildTimezoneDate(solar.year, solar.month, solar.day, timezone);
-    } else {
-      const period = Number(subscription.periodValue);
-      let totalPeriodValue = period * periodMultiplier;
-      // 补缴时以原定月份为准。已跨月但尚未到本期固定日时，不能跳过这一期。
-      if (subscription.fixedDay && subscription.periodUnit === 'month' && paymentDate > currentExpiryDate) {
-        const due = getTimezoneDateParts(currentExpiryDate, timezone);
-        const paid = getTimezoneDateParts(paymentDate, timezone);
-        const elapsed = (paid.year - due.year) * 12 + paid.month - due.month;
-        const thisMonth = addCalendarPeriodInTimezone(paymentDate, 0, 'month', timezone, subscription);
-        totalPeriodValue -= elapsed % period || (paymentDate < thisMonth ? period : 0);
-      }
-      newExpiryDate = addCalendarPeriodInTimezone(
-        newStartDate,
-        totalPeriodValue,
-        subscription.periodUnit,
-        timezone,
-        subscription
-      );
+    const period = Number(subscription.periodValue);
+    let totalPeriodValue = period * periodMultiplier;
+    // 补缴时以原定月份为准。已跨月但尚未到本期固定日时，不能跳过这一期。
+    if (subscription.fixedDay && subscription.periodUnit === 'month' && paymentDate > currentExpiryDate) {
+      const due = getTimezoneDateParts(currentExpiryDate, timezone);
+      const paid = getTimezoneDateParts(paymentDate, timezone);
+      const elapsed = (paid.year - due.year) * 12 + paid.month - due.month;
+      const thisMonth = addCalendarPeriodInTimezone(paymentDate, 0, 'month', timezone, subscription);
+      totalPeriodValue -= elapsed % period || (paymentDate < thisMonth ? period : 0);
     }
+    const newExpiryDate = addCalendarPeriodInTimezone(
+      newStartDate,
+      totalPeriodValue,
+      subscription.periodUnit,
+      timezone,
+      subscription
+    );
 
     if (Number.isNaN(newExpiryDate.getTime())) {
       return { success: false, message: '续订到期日计算失败' };

@@ -183,8 +183,7 @@ describe('adminPage 回归检查', () => {
     expect(adminPage).toContain("window.addEventListener('storage'");
   });
 
-  it('已修复 startDate 监听互斥、endOfMonth 禁用复位、全局 scroll 泄漏、colspan=7 与 Tailwind v2 兼容', () => {
-    expect(adminPage).toContain('dataset.lunarBound');
+  it('已修复 日期联动、月末选项同步、全局 scroll 泄漏、colspan=7 与 Tailwind v2 兼容', () => {
     expect(adminPage).toContain('dataset.calcBound');
     expect(adminPage).toContain('syncEndOfMonthState');
     expect(adminPage).toContain('window.__tooltipScrollBound');
