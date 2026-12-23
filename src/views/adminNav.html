@@ -1,0 +1,30 @@
+  <nav class="bg-white shadow-md relative z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16">
+        <div class="flex items-center flex-shrink-0">
+          <div class="flex items-center">
+            <i class="fas fa-calendar-check text-indigo-600 text-2xl mr-2"></i>
+            <span class="font-bold text-xl text-gray-800">订阅管理系统</span>
+          </div>
+          <span id="systemTimeDisplay" class="ml-4 text-sm text-indigo-600 font-normal hidden xl:block pt-1"></span>
+        </div>
+
+        <div class="hidden lg:flex items-center space-x-2 ml-auto">
+          <!-- desktopLinks -->
+        </div>
+
+        <div class="flex items-center lg:hidden ml-auto">
+          <button id="mobile-menu-btn" type="button" aria-expanded="false" aria-label="切换导航菜单" class="text-gray-600 hover:text-indigo-600 focus:outline-none p-2 rounded-md hover:bg-gray-100 active:bg-gray-200 transition-colors">
+            <i class="fas fa-bars text-xl"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobile-menu" class="hidden lg:hidden bg-white border-t border-b border-gray-200 w-full">
+       <div class="px-4 pt-2 pb-4 space-y-2">
+        <div id="mobileTimeDisplay" class="px-3 py-2 text-xs text-indigo-600 text-right border-b border-gray-100 mb-2"></div>
+        <!-- mobileLinks -->
+      </div>
+    </div>
+  </nav>

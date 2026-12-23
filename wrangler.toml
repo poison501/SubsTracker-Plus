@@ -1,0 +1,15 @@
+# 公开模板。运行 npm run setup 后在 wrangler.local.toml 写入自己的 KV 绑定。
+name = "substracker-plus"
+main = "src/index.js"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[vars]
+ENVIRONMENT = "production"

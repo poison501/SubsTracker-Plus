@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账单明细 - 订阅管理系统</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+  ${themeResources}
+  <style>
+    .ledger { --ink:#141d32; --muted:#637089; --line:#e2e6ee; --paper:white; --soft:#f5f6fb; --accent:#4f46e5; color:var(--ink); max-width:1120px; margin:auto; padding:32px 24px 80px; font-variant-numeric:tabular-nums; }
+    .dark .ledger { --ink:#f2f4ff; --muted:#a6b3ca; --paper:#1d2738; --line:#364155; --soft:#273348; --accent:#a5b4fc; color-scheme:dark; }
+    .ledger [hidden] { display:none!important; }
+    .ledger :is(input:not([type=checkbox]),select,.control) { height:38px; border:1px solid var(--line); background:var(--paper); border-radius:9px; padding:0 10px; font-size:14px; min-width:0; color:var(--ink); }
+    .ledger :is(button,select,input):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .ledger button:disabled { opacity:.55; cursor:wait; }
+    .ledger :is(button,select,label) { cursor:pointer; }
+    .ledger .control:hover { color:var(--accent); border-color:var(--accent); }
+    .flexline { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .toolbar,.heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:20px; }
+    .tabs { display:inline-flex; background:var(--line); border-radius:10px; padding:3px; }
+    .tabs button { padding:5px 15px; font-size:14px; color:var(--muted); border-radius:7px; }
+    .tabs [aria-pressed=true] { color:var(--accent); font-weight:600; background:var(--paper); box-shadow:0 1px 4px #17234514; }
+    #method { max-width:212px; text-overflow:ellipsis; }
+    #cardChoice { font-size:13px; color:var(--muted); }
+    #cardChoice input { vertical-align:-2px; margin-right:5px; accent-color:#4f46e5; }
+    .period { gap:6px; }
+    #year { width:108px; }
+    .period .control { min-width:36px; }
+    .panel { background:var(--paper); border:1px solid var(--line); border-radius:16px; box-shadow:0 3px 8px #1d254205; }
+    .overview { display:grid; grid-template-columns:minmax(300px, 2fr) minmax(0,3fr); gap:28px; align-items:center; padding:26px 30px; }
+    .caption { color:var(--muted); font-size:13px; }
+    .total { font-weight:650; font-size:clamp(30px,3.7vw,48px); letter-spacing:-.035em; line-height:1.32; display:flex; align-items:center; min-height:64px; white-space:nowrap; }
+    .symbol { font-size:.72em; margin-right:4px; }
+    .digit { position:relative; display:inline-block; overflow:hidden; height:1.3em; vertical-align:bottom; }
+    .digit span { position:absolute; inset:0; }
+    .figures { display:flex; gap:26px; margin-top:12px; }
+    .figures > div + div { border-left:1px solid var(--line); padding-left:26px; }
+    .figures b { display:block; font-size:21px; font-weight:600; }
+    .bars { height:148px; display:flex; gap:2px; align-items:stretch; position:relative; }
+    .bars::before { content:""; position:absolute; inset:12px 0 24px; background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 33.33%); opacity:.65; }
+    .bar { flex:1; position:relative; min-width:0; display:flex; justify-content:center; }
+    .bar i { position:absolute; bottom:24px; width:62%; max-width:36px; border-radius:5px 5px 1px 1px; background:linear-gradient(#817bff,#4f46e5); transform-origin:bottom; animation:rise .45s ease-out; }
+    .bar i.zero { background:var(--line); }
+    .bar span { position:absolute; bottom:0; color:var(--muted); font-size:11px; white-space:nowrap; }
+    .bar:hover i,.bar:focus-visible i { background:#0d9488; }
+    .barTip { position:absolute; top:0; z-index:3; pointer-events:none; padding:6px 10px; border-radius:7px; background:#172033; color:white; font-size:12px; }
+    @keyframes rise { from { transform:scaleY(0); } }
+    @media (prefers-reduced-motion:reduce) { .bar i { animation:none; } }
+    #notice { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; font-size:13px; color:var(--muted); }
+    #notice :is(button,a), .more { color:var(--accent); font-weight:500; }
+    #months { margin-top:20px; display:grid; gap:14px; }
+    summary { list-style:none; display:flex; align-items:center; gap:12px; padding:18px 24px; cursor:pointer; }
+    summary::-webkit-details-marker { display:none; }
+    summary .fa-chevron-right { font-size:12px; color:var(--muted); transition:transform .18s; }
+    details[open] summary .fa-chevron-right { transform:rotate(90deg); }
+    summary b { font-size:16px; font-weight:600; }
+    summary .subtotal { margin-left:auto; text-align:right; }
+    summary .caption { white-space:nowrap; }
+    .bill {
+      display:grid; grid-template-columns:84px 40px minmax(0,1fr) auto;
+      grid-template-areas:"meta logo name amount" "meta logo method amount";
+      align-items:center; gap:3px 12px; padding:16px 24px; border-top:1px solid var(--line);
+      font-size:14px; line-height:1.45; overflow-wrap:anywhere;
+    }
+    .bill-meta,.bill .money { display:grid; gap:3px; }
+    .bill-meta { grid-area:meta; }
+    .bill-name { grid-area:name; font-size:16px; font-weight:600; }
+    .payway { grid-area:method; display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; font-size:13px; color:var(--muted); }
+    .bill-channel { display:inline-flex; align-items:center; gap:5px; min-width:0; }
+    .bill .payment-type-icon { font-size:13px; width:17px; height:17px; border-radius:4px; }
+    .bill .platform-logo { grid-area:logo; width:40px; height:40px; border-radius:10px; }
+    .bill .platform-logo img { width:24px; height:24px; }
+    .bill .money { grid-area:amount; text-align:right; }
+    .bill .money strong { font-size:16px; font-weight:600; }
+    .bill .caption { font-size:12px; }
+    .more { display:block; width:100%; padding:12px; border-top:1px solid var(--line); font-size:14px; }
+    .state { text-align:center; padding:36px 12px; color:var(--muted); }
+    #error { margin:12px 0; color:#dc2626; font-size:14px; }
+    @media(max-width:800px) {
+      .ledger { padding:22px 16px 54px; }
+      .overview { grid-template-columns:1fr; padding:20px; gap:18px; }
+      .total { font-size:39px; min-height:54px; }
+      .figures { margin-top:6px; }
+      .bars { height:122px; }
+      .toolbar,.heading { gap:12px; margin-bottom:14px; }
+      .bill { padding:14px 16px; gap:3px 10px; grid-template-columns:68px 40px minmax(0,1fr) auto; }
+      summary { padding:15px 16px; gap:7px; flex-wrap:wrap; }
+      summary b { font-size:15px; }
+    }
+    @media(max-width:620px) {
+      .bill {
+        grid-template-columns:36px minmax(0,1fr) minmax(0,auto);
+        grid-template-areas:"logo name amount" "logo meta amount" ". method method";
+      }
+      .bill .platform-logo { width:36px; height:36px; }
+      .bill-name { font-size:15px; }
+      .bill-meta { display:flex; flex-wrap:wrap; align-items:center; gap:0 5px; color:var(--muted); font-size:12px; }
+      .bill-meta .caption::before { content:"·"; margin-right:5px; }
+      .bill .money { max-width:38vw; }
+      .payway { font-size:12px; margin-top:2px; }
+      .period-line,.channels,.date-range { width:100%; }
+      .period { flex:1; }
+      .period #year,.period #month,.channels select,.date-range input { width:0; flex:1; }
+      .channels #method { flex:1.5; max-width:none; }
+      #cardChoice { width:100%; }
+      .period-line .tabs { width:100%; }
+      .tabs button { flex:1; padding:6px 3px; }
+      .date-range { gap:5px; }
+      .ledger .date-range input { padding:0 5px; font-size:13px; }
+    }
+    @media(max-width:380px) {
+      .bill { grid-template-columns:32px minmax(0,1fr) minmax(0,auto); padding:13px 12px; column-gap:8px; }
+      .bill .platform-logo { width:32px; height:32px; }
+      .bill .money { max-width:32vw; }
+      .bill-meta .caption::before { content:none; }
+      .payway { column-gap:5px; }
+    }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <!-- adminNav -->
+  <main class="ledger">
+    <div class="heading">
+      <h1 class="text-2xl font-bold">账单明细</h1>
+      <div class="flexline channels">
+        <select id="channel" aria-label="支付渠道">
+          <option value="">全部渠道</option><option value="card">银行卡</option><option value="alipay">支付宝</option>
+          <option value="wechat">微信支付</option><option value="paypal">PayPal</option>
+          <option value="appstore">Apple App Store</option><option value="none">未设置</option>
+        </select>
+        <select id="method" aria-label="支付方式"><option value="">全部支付方式</option></select>
+        <label id="cardChoice" hidden><input id="includeCard" type="checkbox" autocomplete="off">包含落地支付卡</label>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="flexline period-line">
+        <div class="tabs" role="group" aria-label="统计周期">
+          <button data-mode="all" aria-pressed="true">全部</button>
+          <button data-mode="month" aria-pressed="false">按月</button>
+          <button data-mode="year" aria-pressed="false">按年</button>
+          <button data-mode="custom" aria-pressed="false">自定义</button>
+        </div>
+        <span id="allDates" class="caption"></span>
+        <div class="flexline period" id="period" hidden>
+          <button class="control" id="prev" aria-label="上一个周期"><i class="fas fa-chevron-left"></i></button>
+          <select id="year" aria-label="选择年份"></select>
+          <select id="month" aria-label="选择月份" hidden></select>
+          <button class="control" id="next" aria-label="下一个周期"><i class="fas fa-chevron-right"></i></button>
+          <button class="control" id="now">今年</button>
+        </div>
+        <div class="flexline date-range" id="dates" hidden>
+          <input type="date" id="from" aria-label="开始日期"><span class="caption">至</span><input type="date" id="to" aria-label="结束日期">
+        </div>
+      </div>
+    </div>
+    <section class="panel overview" aria-label="账单汇总">
+      <div>
+        <div class="caption" id="totalLabel">订阅总金额</div>
+        <div class="total" id="total" role="status">—</div>
+        <div class="figures">
+          <div><span class="caption">订阅数量</span><b id="subs">—</b></div>
+          <div><span class="caption">付款笔数</span><b id="count">—</b></div>
+        </div>
+      </div>
+      <div class="bars" id="chart" role="group" aria-label="支出分布"></div>
+    </section>
+    <div id="notice" hidden><span id="pending"></span><a href="/admin/config#fixer">汇率设置</a><button id="sync">补齐汇率</button></div>
+    <div id="error" role="alert" hidden></div>
+    <section id="months" aria-label="按月账单"><div class="panel state">加载中…</div></section>
+  </main>
+  <script src="/js/lib/api-client.js"></script>
+  <script src="/js/lib/platforms.js?v=3"></script>
+  <script src="/js/lib/payment-display.js"></script>
+  <script src="/js/bills.js?v=3"></script>
+</body>
+</html>

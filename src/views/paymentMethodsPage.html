@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>支付方式 - 订阅管理系统</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+  ${themeResources}
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <!-- adminNav -->
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex items-center justify-between gap-3 mb-6">
+      <h2 class="text-2xl font-bold text-gray-800">支付方式</h2>
+      <button id="addMethod" class="btn-primary text-white px-4 py-2 rounded-md text-sm font-medium" disabled>
+        <i class="fas fa-plus mr-2"></i>添加支付方式
+      </button>
+    </div>
+    <p id="pageError" role="alert" class="text-red-500 mb-4" hidden></p>
+    <ul id="methodList" class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
+      <li class="px-4 py-12 text-center text-gray-500">加载中…</li>
+    </ul>
+    <template id="methodRow">
+      <li class="flex flex-wrap items-center px-4 sm:px-6 py-4 gap-2 sm:gap-3">
+        <div data-type-icon></div>
+        <div class="flex-1 min-w-0">
+          <div class="payment-title text-sm sm:text-base font-medium text-gray-900">
+            <p class="break-words min-w-0"></p>
+          </div>
+          <div class="text-sm mt-1 text-gray-600 break-all" data-account hidden></div>
+          <div class="text-sm mt-1 text-gray-500 break-words" data-funding hidden></div>
+          <div class="text-sm mt-1 flex flex-wrap gap-x-3">
+            <time class="text-gray-500"></time>
+            <a class="text-indigo-600 hover:underline"></a>
+          </div>
+        </div>
+        <button class="py-2 px-1 sm:px-2 text-sm font-medium text-indigo-600 rounded-md hover:bg-indigo-50">编辑</button>
+        <button class="py-2 px-1 sm:px-2 text-sm font-medium text-red-500 rounded-md hover:bg-red-50">删除</button>
+      </li>
+    </template>
+  </main>
+  <!-- paymentEditor -->
+  <script>
+    const methods = new Map();
+    const counts = new Map();
+    const list = document.getElementById('methodList');
+    const error = document.getElementById('pageError');
+    const add = document.getElementById('addMethod');
+    function showError(message) {
+      error.hidden = !message;
+      error.textContent = message;
+    }
+
+    function edit(item) {
+      showError('');
+      PaymentMethods.open(item, methods, saved => {
+        methods.set(saved.id, saved);
+        render();
+      });
+    }
+
+    async function remove(item) {
+      if ([...methods.values()].some(m => m.fundingMethodId === item.id)) {
+        showError('仍有其他支付方式关联此项，请先解除绑定');
+        return;
+      }
+      if (counts.get(item.id)) {
+        showError('仍有订阅使用此支付方式，请先更改关联的订阅');
+        return;
+      }
+      if (!confirm('删除「' + PaymentMethods.label(item) + '」？')) return;
+      try {
+        await PaymentMethods.remove(item.id);
+        methods.delete(item.id);
+        showError('');
+        render();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function render() {
+      list.replaceChildren();
+      if (!methods.size) {
+        const empty = document.createElement('li');
+        empty.className = 'px-4 py-12 text-center text-gray-500';
+        empty.textContent = '暂无支付方式';
+        list.appendChild(empty);
+      }
+      const now = new Date();
+      const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      for (const item of methods.values()) {
+        const row = document.getElementById('methodRow').content.firstElementChild.cloneNode(true);
+        row.querySelector('[data-type-icon]').innerHTML = PaymentMethods.typeIcon(item.type);
+        row.querySelector('.payment-title').insertAdjacentHTML('beforeend', PaymentMethods.badges(item, methods));
+        row.querySelector('p').textContent = item.type === 'card'
+          ? PaymentMethods.label(item, true)
+          : PaymentMethods.label({ ...item, account: '' });
+        if (item.account) {
+          const account = row.querySelector('[data-account]');
+          account.hidden = false;
+          account.textContent = item.account;
+        }
+        const source = methods.get(item.fundingMethodId);
+        if (source) {
+          const binding = row.querySelector('[data-funding]');
+          binding.hidden = false;
+          binding.textContent = '绑定 ' + PaymentMethods.label(source);
+        }
+        const time = row.querySelector('time');
+        if (item.expiry) {
+          const expired = item.expiry < month;
+          time.dateTime = item.expiry;
+          time.textContent = item.expiry.replace('-', '/') + (expired ? ' 已过期' : ' 到期');
+          if (expired) time.className = 'text-red-500';
+        } else time.remove();
+        const link = row.querySelector('a');
+        const count = counts.get(item.id) || 0;
+        link.textContent = count + ' 个订阅';
+        link.href = '/admin?paymentMethod=' + encodeURIComponent(item.id);
+        const [editBtn, removeBtn] = row.querySelectorAll('button');
+        editBtn.onclick = () => edit(item);
+        removeBtn.onclick = () => remove(item);
+        list.appendChild(row);
+      }
+    }
+
+    add.onclick = () => edit(null);
+    Promise.all([PaymentMethods.list(), ApiClient.get('/api/subscriptions')]).then(([items, subs]) => {
+      for (const item of items) methods.set(item.id, item);
+      for (const { paymentMethodId: id } of subs) {
+        if (id) counts.set(id, (counts.get(id) || 0) + 1);
+      }
+      render();
+      add.disabled = false;
+    }).catch(err => {
+      list.replaceChildren();
+      showError('加载失败，请刷新重试。' + err.message);
+    });
+
+    const menu = document.getElementById('mobile-menu');
+    const toggle = document.getElementById('mobile-menu-btn');
+    toggle.onclick = () => {
+      toggle.setAttribute('aria-expanded', String(!menu.classList.toggle('hidden')));
+    };
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !menu.classList.contains('hidden')) toggle.click();
+    });
+
+    function clock() {
+      const now = new Date().toLocaleString('zh-CN', { timeZoneName: 'short' });
+      document.getElementById('systemTimeDisplay').textContent = now;
+      document.getElementById('mobileTimeDisplay').textContent = now;
+    }
+    clock();
+    setInterval(clock, 1000);
+  </script>
+</body>
+</html>
