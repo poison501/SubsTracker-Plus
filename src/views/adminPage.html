@@ -252,19 +252,27 @@
       white-space: nowrap;
     }
 
-    .subscription-filters select, .subscription-filters input:not([type=checkbox]) { height: 2.5rem; }
+    .subscription-filters select, .subscription-filters input[type=text] { height: 2.5rem; }
     .subscription-filters > div > :is(select, input) { min-height: 2.5rem; height: 100%; }
-    #categoryFilter summary { list-style: none; min-height: 2.5rem; height: 100%; }
-    #categoryFilter summary::-webkit-details-marker { display: none; }
-    #categoryFilter[open] summary { border-color: #818cf8; }
-    #categoryFilter[open] summary i { transform: rotate(180deg); }
-    .category-panel { width: min(14rem, 100vw - 2rem); }
-    .category-panel label { display: flex; align-items: center; gap: .5rem; padding: .55rem .75rem; cursor: pointer; overflow-wrap: anywhere; }
-    .category-panel label:hover { background-color: rgba(99,102,241,.08); }
-    .category-panel label[hidden] { display: none; }
-    .category-panel input { flex: none; width: 1rem; height: 1rem; accent-color: #4f46e5; }
-    #categoryChoices { max-height: min(16rem, 42vh); overflow-y: auto; }
-    html.dark #categoryFilter summary, html.dark .category-panel { background: #374151; color: #fff; border-color: #4b5563; }
+    .filter-menu summary { list-style:none; min-height:2.5rem; height:100%; }
+    .filter-menu summary::-webkit-details-marker { display:none; }
+    .filter-menu[open] summary { border-color:#818cf8; }
+    .filter-menu[open] summary i { transform:rotate(180deg); }
+    .filter-panel { width:min(14rem, 100vw - 2rem); overflow:hidden; }
+    .filter-panel label { display:flex; align-items:center; gap:.5rem; padding:.5rem .75rem; cursor:pointer; overflow-wrap:anywhere; }
+    .filter-panel label:hover, .filter-panel label:focus-within { background-color:rgba(99,102,241,.08); }
+    .filter-panel label[hidden] { display:none; }
+    .filter-panel input { flex:none; width:1rem; height:1rem; accent-color:#4f46e5; }
+    .filter-choices { max-height:min(18rem, 42vh); overflow-y:auto; overscroll-behavior:contain; }
+    .filter-count {
+      flex:none; margin-left:auto; min-width:1.625rem; padding:0 .4rem; text-align:center;
+      font-size:.75rem; line-height:1.25rem; font-variant-numeric:tabular-nums;
+      color:#475569; background:#f1f5f9; border-radius:9999px;
+    }
+    .filter-choices input:checked ~ .filter-count { color:#4338ca; background:#e0e7ff; }
+    html.dark .filter-menu summary, html.dark .filter-panel { background:#374151; color:#fff; border-color:#4b5563; }
+    html.dark .filter-count { color:#e2e8f0; background:#1f2937; }
+    html.dark .filter-choices input:checked ~ .filter-count { color:#e0e7ff; background:#4338ca; }
     .card-period { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
     .card-period input { min-width: 0; width: 100%; height: 2.25rem; padding: 0 .5rem; }
     #cardTotal { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -274,6 +282,9 @@
     }
     @media (max-width: 440px) {
       .subscription-filters:has(.payment-networks) { grid-template-columns: minmax(0, 1fr) minmax(172px, 1.1fr); }
+    }
+    @media (max-width: 360px) {
+      .filter-menu summary { padding-inline:.375rem; gap:.25rem; }
     }
     @media (min-width: 1024px) {
       .subscription-filters { grid-template-columns: 2fr 1fr 1fr 1.2fr 1.6fr; }
@@ -442,13 +453,14 @@
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <div class="min-w-0">
-        <select id="modeFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white text-sm">
-          <option value="">全部模式</option>
-          <option value="cycle">循环订阅</option>
-          <option value="reset">到期重置</option>
-        </select>
-      </div>
+      <details id="typeFilter" class="filter-menu relative min-w-0 text-sm">
+        <summary class="flex items-center justify-between gap-2 px-3 bg-white border border-gray-300 rounded-md cursor-pointer">
+          <span id="typeSummary" class="truncate">全部类型</span><i class="fas fa-chevron-down text-xs" aria-hidden="true"></i>
+        </summary>
+        <div class="filter-panel absolute left-0 z-40 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg">
+          <div id="typeChoices" class="filter-choices" role="radiogroup" aria-label="订阅类型"></div>
+        </div>
+      </details>
       <div class="min-w-0">
         <select id="statusFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white text-sm">
           <option value="">全部状态</option>
@@ -458,16 +470,16 @@
           <option value="disabled">已停用</option>
         </select>
       </div>
-      <details id="categoryFilter" class="relative min-w-0 text-sm">
+      <details id="categoryFilter" class="filter-menu relative min-w-0 text-sm">
         <summary class="flex items-center justify-between gap-2 px-3 bg-white border border-gray-300 rounded-md cursor-pointer">
           <span id="categorySummary" class="truncate">全部分类</span><i class="fas fa-chevron-down text-xs" aria-hidden="true"></i>
         </summary>
-        <div class="category-panel absolute left-0 z-40 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg">
+        <div class="filter-panel absolute left-0 z-40 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg">
           <div class="flex justify-between items-center px-3 py-2 border-b border-gray-200">
             <span class="font-medium">分类标签</span>
             <button type="button" id="clearCategories" class="text-indigo-600 hover:underline">清空</button>
           </div>
-          <div id="categoryChoices"></div>
+          <div id="categoryChoices" class="filter-choices"></div>
           <label id="categoryMatchRow" class="border-t border-gray-200" hidden>
             <input id="categoryMatchAll" type="checkbox" autocomplete="off">同时满足所选标签
           </label>
@@ -1200,6 +1212,8 @@
     const categorySeparator = /[\/,，\s]+/;
     const categoryPresets = ['自动', '手动'];
     const categoryFilter = document.getElementById('categoryFilter');
+    const typeFilter = document.getElementById('typeFilter');
+    const typeChoices = document.getElementById('typeChoices');
     const categoryChoices = document.getElementById('categoryChoices');
     const categoryMatchAll = document.getElementById('categoryMatchAll');
     let subscriptionsCache = [];
@@ -1219,11 +1233,51 @@
       return tags.join(', ');
     }
 
-    function matchesCategories(category, selected, matchAll) {
-      if (!selected.length) return true;
-      const tags = new Set(normalizeCategoryTokens(category).map(tag => tag.toLowerCase()));
-      const has = tag => tags.has(tag.toLowerCase());
-      return matchAll ? selected.every(has) : selected.some(has);
+    function subscriptionType(sub) {
+      return String(sub.customType || '').trim() || '其他';
+    }
+
+    function filterOptions(subscriptions) {
+      const types = new Map();
+      const tags = new Map();
+      function addUnique(map, label) {
+        const key = label.toLowerCase();
+        if (!map.has(key)) map.set(key, label);
+      }
+      for (const sub of subscriptions) {
+        addUnique(types, subscriptionType(sub));
+        for (const tag of normalizeCategoryTokens(sub.category)) addUnique(tags, tag);
+      }
+      const sortLabels = map => [...map.values()].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+      for (const preset of categoryPresets) tags.delete(preset);
+      return { types: ['', ...sortLabels(types)], tags: [...categoryPresets, ...sortLabels(tags)] };
+    }
+
+    // 两组计数都受搜索、状态和支付方式限制。各组只叠加另一组条件，方便切换选项。
+    function filterByTypeAndTags(subscriptions, type, selected, matchAll) {
+      const types = new Map();
+      const tags = new Map();
+      const typeKey = type.toLowerCase();
+      const selectedKeys = selected.map(tag => tag.toLowerCase());
+      const count = (map, key) => map.set(key, (map.get(key) || 0) + 1);
+      const rows = subscriptions.filter(sub => {
+        const key = subscriptionType(sub).toLowerCase();
+        const keys = new Set(normalizeCategoryTokens(sub.category).map(tag => tag.toLowerCase()));
+        const typeMatches = !typeKey || typeKey === key;
+        const has = tag => keys.has(tag);
+        const tagsMatch = !selectedKeys.length || (matchAll ? selectedKeys.every(has) : selectedKeys.some(has));
+        if (typeMatches) for (const tag of keys) count(tags, tag);
+        if (tagsMatch) {
+          count(types, '');
+          count(types, key);
+        }
+        return typeMatches && tagsMatch;
+      });
+      return { rows, types, tags };
+    }
+
+    function selectedType() {
+      return typeChoices.querySelector('input:checked')?.value || '';
     }
 
     function selectedCategories() {
@@ -1239,21 +1293,35 @@
       summary.title = summary.textContent;
     }
 
-    function populateCategoryFilter(subscriptions) {
-      const previous = new Set(selectedCategories());
-      const tags = subscriptions.flatMap(sub => normalizeCategoryTokens(sub.category));
-      const categories = new Set([...categoryPresets, ...tags.sort((a, b) => a.localeCompare(b, 'zh-CN'))]);
-      categoryChoices.replaceChildren();
-      categories.forEach(tag => {
+    function populateFilters(subscriptions) {
+      const previousType = selectedType().toLowerCase();
+      const previousTags = new Set(selectedCategories().map(tag => tag.toLowerCase()));
+      const { types, tags } = filterOptions(subscriptions);
+      const currentType = types.find(type => type.toLowerCase() === previousType) || '';
+      function choice(value, kind, checked) {
         const label = document.createElement('label');
         const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.value = tag;
-        input.checked = previous.has(tag);
-        label.append(input, tag);
-        categoryChoices.append(label);
-      });
+        input.type = kind;
+        if (kind === 'radio') input.name = 'filterType';
+        input.value = value;
+        input.checked = checked;
+        const text = document.createElement('span');
+        text.textContent = value || '全部类型';
+        const count = document.createElement('span');
+        count.className = 'filter-count';
+        label.append(input, text, count);
+        return label;
+      }
+      typeChoices.replaceChildren(...types.map(type => choice(type, 'radio', type === currentType)));
+      categoryChoices.replaceChildren(...tags.map(tag => choice(tag, 'checkbox', previousTags.has(tag.toLowerCase()))));
       updateCategorySummary();
+    }
+
+    function updateCounts(choices, counts) {
+      for (const label of choices.children) {
+        const key = label.querySelector('input').value.toLowerCase();
+        label.querySelector('.filter-count').textContent = counts.get(key) || 0;
+      }
     }
 
     function resetCategories() {
@@ -1556,7 +1624,9 @@
 
     function clearFilters() {
       resetCategories();
-      for (const id of ['searchKeyword', 'modeFilter', 'statusFilter', 'paymentFilter']) {
+      typeChoices.querySelector('input[value=""]').checked = true;
+      typeFilter.open = false;
+      for (const id of ['searchKeyword', 'statusFilter', 'paymentFilter']) {
         document.getElementById(id).value = '';
       }
       document.getElementById('clearSearch').style.display = 'none';
@@ -1573,8 +1643,10 @@
       const searchInput = document.getElementById('searchKeyword');
       const keyword = searchInput ? searchInput.value.trim().toLowerCase() : '';
       const selectedTags = selectedCategories();
-      const modeSelect = document.getElementById('modeFilter');
-      const selectedMode = modeSelect ? modeSelect.value : '';
+      const type = selectedType();
+      const summary = document.getElementById('typeSummary');
+      summary.textContent = type || '全部类型';
+      summary.title = summary.textContent;
       const statusSelect = document.getElementById('statusFilter');
       const selectedStatus = statusSelect ? statusSelect.value : '';
 
@@ -1584,16 +1656,6 @@
       if (selectedPayment) {
         filtered = filtered.filter(sub => PaymentMethods.matchesPayment(
           sub, selectedPayment, paymentMethods, includeFundingCard.checked));
-      }
-
-      if (selectedTags.length) {
-        filtered = filtered.filter(sub => matchesCategories(sub.category, selectedTags, categoryMatchAll.checked));
-      }
-
-      if (selectedMode) {
-        filtered = filtered.filter(subscription =>
-          (subscription.subscriptionMode || 'cycle') === selectedMode
-        );
       }
 
       if (keyword) {
@@ -1652,9 +1714,14 @@
         });
       }
 
+      const result = filterByTypeAndTags(filtered, type, selectedTags, categoryMatchAll.checked);
+      updateCounts(typeChoices, result.types);
+      updateCounts(categoryChoices, result.tags);
+      filtered = result.rows;
+
       if (filtered.length === 0) {
         const hasAnySubs = Array.isArray(subscriptionsCache) && subscriptionsCache.length > 0;
-        const hasActiveFilters = Boolean(keyword || selectedTags.length || selectedMode || selectedStatus || selectedPayment);
+        const hasActiveFilters = Boolean(keyword || selectedTags.length || type || selectedStatus || selectedPayment);
         if (!hasAnySubs && !hasActiveFilters) {
           tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-gray-500"><div>还没有添加任何订阅</div><div class="text-xs text-gray-400 mt-1">点击右上角「添加新订阅」开始记录</div></td></tr>';
         } else {
@@ -1724,7 +1791,7 @@
 
         // 构造HTML字符串 (减少了函数调用)
         const nameHtml = createHoverText(subscription.name, 20, 'text-sm font-medium text-gray-900');
-        const typeHtml = createHoverText(subscription.customType || '其他', 15, 'text-sm text-gray-900');
+        const typeHtml = createHoverText(subscriptionType(subscription), 15, 'text-sm text-gray-900');
         const periodHtml = periodText ? createHoverText('周期: ' + periodText, 20, 'text-xs text-gray-500 mt-1') : '';
         const modeLabel = (subscription.subscriptionMode === 'reset') ? '到期重置' : '循环订阅';
         const modeIconClass = (subscription.subscriptionMode === 'reset') ? 'fa-hourglass-end' : 'fa-sync';
@@ -1873,19 +1940,23 @@
       resetCategories();
       renderSubscriptionTable();
     });
-    categoryFilter.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
-        categoryFilter.open = false;
-        categoryFilter.querySelector('summary').focus();
+    typeChoices.addEventListener('change', renderSubscriptionTable);
+    typeChoices.addEventListener('click', event => {
+      if (event.target.matches('input')) {
+        typeFilter.open = false;
+        typeFilter.querySelector('summary').focus();
       }
     });
-    document.addEventListener('click', event => {
-      if (!categoryFilter.contains(event.target)) categoryFilter.open = false;
-    });
-
-    const modeSelect = document.getElementById('modeFilter');
-    if (modeSelect) {
-      modeSelect.addEventListener('change', () => renderSubscriptionTable());
+    for (const menu of [typeFilter, categoryFilter]) {
+      menu.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          menu.open = false;
+          menu.querySelector('summary').focus();
+        }
+      });
+      document.addEventListener('click', event => {
+        if (!menu.contains(event.target)) menu.open = false;
+      });
     }
 
     const statusSelect = document.getElementById('statusFilter');
@@ -1913,7 +1984,7 @@
         subscriptionsCache = Array.isArray(data) ? data : [];
         subscriptionsLoaded = true;
         updateCardTotal();
-        populateCategoryFilter(subscriptionsCache);
+        populateFilters(subscriptionsCache);
         renderSubscriptionTable();
       } catch (error) {
         if (error && error.message === 'AUTH_EXPIRED') return;
